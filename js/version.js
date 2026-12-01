@@ -1,7 +1,7 @@
 /** Visible build id: Asia/Tokyo publish datetime (YYYY-MM-DD HH:mm:ss). */
-export const VERSION_LABEL = '2026-12-01 13:33:37';
+export const VERSION_LABEL = '2026-12-02 00:12:38';
 /** Epoch ms of this publish (also drives the 「最新」 badge window). */
-export const BUILD_TIME = 1796099617027;
+export const BUILD_TIME = 1796137958128;
 export const BUILD_NOTE = '';
 
 export function formatVersionTime(ms = BUILD_TIME) {

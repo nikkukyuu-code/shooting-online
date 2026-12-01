@@ -3141,3 +3141,6 @@ html[dir=rtl] .ms-card { text-align: right; }
   border-color: #6fd08a;
 }
 .end-rank-big { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+
+/* アクションゲームの庵 (game-ac.com) link: sits on the page-time line of the menu footer (adds no height) */
+.app-meta .gac-link { color: #ffd76a; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; pointer-events: auto; }
