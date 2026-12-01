@@ -3088,3 +3088,51 @@ html[dir=rtl] .ms-card { text-align: right; }
   #screen-ranking .rk-period { gap: 3px; }
   #screen-ranking .rk-period .rk-tab { font-size: 0.75rem; padding: 6px 4px; }
 }
+
+/* Pending / busy ranking notices: always wrap, never clip mid-glyph */
+.rank-queue-toast {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2147482000;
+  margin: 0 auto;
+  max-width: min(560px, calc(100% - 16px));
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(0, 50, 20, 0.94);
+  border: 2px solid #6fd08a;
+  color: #9fe8a8;
+  font-size: clamp(0.82rem, 3.6vw, 1rem);
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-break: strict;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.rank-queue-toast[hidden] { display: none !important; }
+.end-rank-msg {
+  font-size: clamp(0.8rem, 3.5vw, 0.95rem);
+  font-weight: 700;
+  line-height: 1.45;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(60, 30, 0, 0.55);
+  border: 1px solid #ffb84d;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-break: strict;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.end-rank-msg.ok {
+  color: #9fe8a8;
+  background: rgba(0, 50, 20, 0.55);
+  border-color: #6fd08a;
+}
+.end-rank-big { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }

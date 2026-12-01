@@ -6,3 +6,6 @@ CREATE TRIGGER IF NOT EXISTS protect_scores_update BEFORE UPDATE ON scores BEGIN
 CREATE TRIGGER IF NOT EXISTS protect_medals_delete BEFORE DELETE ON medals BEGIN SELECT RAISE(ABORT, 'medals are permanent: DELETE blocked'); END;
 CREATE TRIGGER IF NOT EXISTS protect_medals_update BEFORE UPDATE ON medals BEGIN SELECT RAISE(ABORT, 'medals are immutable: UPDATE blocked'); END;
 CREATE TRIGGER IF NOT EXISTS protect_closed_delete BEFORE DELETE ON closed BEGIN SELECT RAISE(ABORT, 'closed periods are permanent: DELETE blocked'); END;
+CREATE TRIGGER IF NOT EXISTS protect_late_ids_delete BEFORE DELETE ON late_ids BEGIN SELECT RAISE(ABORT, 'late_ids are permanent: DELETE blocked'); END;
+CREATE TRIGGER IF NOT EXISTS protect_late_ids_update BEFORE UPDATE ON late_ids BEGIN SELECT RAISE(ABORT, 'late_ids are immutable: UPDATE blocked'); END;
+

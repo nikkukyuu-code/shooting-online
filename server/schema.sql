@@ -12,3 +12,14 @@ CREATE INDEX IF NOT EXISTS scores_year ON scores(year, player_id, pt);
 CREATE TABLE IF NOT EXISTS medals (period_type TEXT NOT NULL, period_key TEXT NOT NULL, board TEXT NOT NULL, rank INTEGER NOT NULL, player_id TEXT NOT NULL, pt INTEGER NOT NULL, awarded_at INTEGER NOT NULL, PRIMARY KEY (period_type, period_key, board, rank));
 CREATE INDEX IF NOT EXISTS medals_player ON medals(player_id);
 CREATE TABLE IF NOT EXISTS closed (period_type TEXT NOT NULL, period_key TEXT NOT NULL, closed_at INTEGER NOT NULL, PRIMARY KEY (period_type, period_key));
+
+CREATE TABLE IF NOT EXISTS late_ids (
+  id TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL,
+  pt INTEGER NOT NULL,
+  ended_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  ip TEXT
+);
+CREATE INDEX IF NOT EXISTS late_ids_player ON late_ids(player_id, created_at);
+CREATE INDEX IF NOT EXISTS late_ids_ip ON late_ids(ip, created_at);

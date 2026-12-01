@@ -6,19 +6,32 @@
  *   shootingOnline_rankId / _bak       server player id
  *   shootingOnline_rankSecret / _bak   secret key proving ownership of the id
  *   shootingOnline_nickname / _bak     nickname (server-confirmed, unique)
- *   shootingOnline_rankPending / _bak  JSON list of sealed results whose submit failed (network/timeout/5xx/429);
- *                                      retried automatically when the ランキング screen is opened (server accepts
- *                                      `late` resubmits of an unused token for 48 h). Token is single-use → no double count.
+ *   shootingOnline_rankPending / _bak  legacy JSON list of sealed results that had a match token
+ *                                      (kept; never renamed). New wins use the key below.
+ *   shootingOnline_rankQueue / _bak    JSON list of unconfirmed ランカーレベル wins (with or without a
+ *                                      token). Each item has a unique id. Removed only after the
+ *                                      server confirms the record. Retried on page load, online,
+ *                                      visibilitychange, every 60 s, and when the ranking screen opens.
  */
-import { sealScore } from './seal.js?v=20261126025157';
+import { sealScore } from './seal.js?v=20261201131759';
 export const RANK_API = 'https://stb-ranking.nikkukyuu.workers.dev';
 const K_ID = 'shootingOnline_rankId';
 const K_SECRET = 'shootingOnline_rankSecret';
 const K_NICK = 'shootingOnline_nickname';
 const K_PENDING = 'shootingOnline_rankPending';
-export const FAIL_MSG = '登録に失敗しました。今は混み合っているのですみませんが24時間後ランキングを押して登録し直してください。';
+const K_QUEUE = 'shootingOnline_rankQueue'; // NEW key (+ _bak). Do not rename K_PENDING.
+export const BUSY_MSG = 'サーバーが混み合っていて登録できませんでした。サーバーが空き次第登録します';
+export const DONE_MSG = '保留中の記録をランキングに登録しました';
+export const SENDING_MSG = '未登録の記録を登録しています…';
+export const FAIL_MSG = BUSY_MSG;
 export const DEFAULT_NICK = '名無し';
 export const DUP_MSG = '重複していますので数字を付加しました';
+export function recordedMsg(pt) {
+  return `ランキングに記録しました（${Number(pt || 0).toLocaleString('ja-JP')}PT）`;
+}
+export function doneMsg(pt) {
+  return Number(pt) > 0 ? `保留中の記録をランキングに登録しました（${Number(pt).toLocaleString('ja-JP')}PT）` : DONE_MSG;
+}
 
 function lsGet(k) {
   try { return localStorage.getItem(k) || localStorage.getItem(k + '_bak') || ''; } catch (_) { return ''; }
@@ -82,87 +95,280 @@ export async function setNickname(name) {
   return r;
 }
 
-/* ---------- COM「強い」 match token ---------- */
+function sleep(ms, abort) {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(true), ms);
+    if (abort) {
+      const iv = setInterval(() => {
+        if (abort()) { clearTimeout(t); clearInterval(iv); resolve(false); }
+      }, 50);
+      const stop = () => clearInterval(iv);
+      setTimeout(stop, ms + 10);
+    }
+  });
+}
+function newLid() {
+  const a = new Uint8Array(16);
+  crypto.getRandomValues(a);
+  return [...a].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+/* ---------- COM「強い」 match token (retried for the whole match) ---------- */
 let _match = null;
 export function beginStrongMatch() {
-  _match = { t0: performance.now(), token: null, p: null };
+  _match = { t0: performance.now(), tAbs: Date.now(), token: null, p: null, stop: false };
   const m = _match;
-  m.p = ensurePlayer().then((me) => {
-    if (!me.ok) return null;
-    return api('/match/start', { method: 'POST', body: { id: me.id, secret: me.secret } }).then(async (r) => {
-      if (!r.ok && r.status === 401) {
-        // Server no longer knows this id (e.g. account removed): register again with the same nickname.
-        const re = await api('/register', { method: 'POST', body: { nickname: rankIdentity().nickname } });
-        if (re.ok) {
-          lsSet(K_ID, re.id); lsSet(K_SECRET, re.secret); lsSet(K_NICK, re.nickname);
-          r = await api('/match/start', { method: 'POST', body: { id: re.id, secret: re.secret } });
+  const stopped = () => m.stop || _match !== m;
+  m.p = (async () => {
+    let wait = 800;
+    while (!stopped() && !m.token) {
+      try {
+        const me = await ensurePlayer();
+        if (stopped()) return null;
+        if (me && me.ok) {
+          let r = await api('/match/start', { method: 'POST', body: { id: me.id, secret: me.secret } });
+          if (!r.ok && r.status === 401) {
+            const re = await api('/register', { method: 'POST', body: { nickname: rankIdentity().nickname } });
+            if (re.ok) {
+              lsSet(K_ID, re.id); lsSet(K_SECRET, re.secret); lsSet(K_NICK, re.nickname);
+              r = await api('/match/start', { method: 'POST', body: { id: re.id, secret: re.secret } });
+            }
+          }
+          if (r.ok && r.token) { m.token = r.token; m.tokenAt = Date.now(); m.tokenT0 = performance.now(); return r.token; }
         }
-      }
-      if (r.ok) m.token = r.token;
-      return r.ok ? r.token : null;
-    });
-  }).catch(() => null);
+      } catch (_) { /* keep retrying */ }
+      if (stopped() || m.token) break;
+      const ok = await sleep(wait, stopped);
+      if (!ok) break;
+      wait = Math.min(15000, Math.round(wait * 1.6));
+    }
+    return m.token || null;
+  })().catch(() => null);
 }
-export function cancelStrongMatch() { _match = null; }
+export function cancelStrongMatch() {
+  if (_match) _match.stop = true;
+  _match = null;
+}
 
-/* ---------- pending (unsent) results ---------- */
+/* ---------- pending queue (new key) + legacy token list ---------- */
 const PENDING_MAX = 30;
-export function pendingList() {
-  try { const a = JSON.parse(lsGet(K_PENDING) || '[]'); return Array.isArray(a) ? a.filter((x) => x && typeof x.token === 'string') : []; } catch (_) { return []; }
-}
-function pendingSave(list) { lsSet(K_PENDING, JSON.stringify(list.slice(-PENDING_MAX))); }
-function pendingAdd(item) { const l = pendingList().filter((x) => x.token !== item.token); l.push(item); pendingSave(l); }
-function pendingRemove(token) { pendingSave(pendingList().filter((x) => x.token !== token)); }
-/** Temporary failure (keep for retry) vs. a definite server answer (drop). */
-function isTransient(r) { return !!(r.offline || !r.status || r.status === 408 || r.status === 429 || r.status >= 500); }
+const QUEUE_MAX = 30;
 
-/** Submit a finished COM「強い」 win. Resolves {ok, message, pending}. Never throws. */
-export async function submitStrongResult(pt) {
-  const m = _match; _match = null;
-  if (!m) return { ok: false, message: '' };
+function parseList(raw) {
+  try { const a = JSON.parse(raw || '[]'); return Array.isArray(a) ? a : []; } catch (_) { return []; }
+}
+function legacyPending() {
+  return parseList(lsGet(K_PENDING)).filter((x) => x && typeof x.token === 'string');
+}
+function legacySave(list) { lsSet(K_PENDING, JSON.stringify(list.slice(-PENDING_MAX))); }
+function legacyRemove(token) { legacySave(legacyPending().filter((x) => x.token !== token)); }
+
+function queueRaw() {
+  return parseList(lsGet(K_QUEUE)).filter((x) => x && typeof x.id === 'string' && x.id.length >= 16);
+}
+function queueSave(list) { lsSet(K_QUEUE, JSON.stringify(list.slice(-QUEUE_MAX))); }
+function queueAdd(item) {
+  const l = queueRaw().filter((x) => x.id !== item.id);
+  l.push(item);
+  queueSave(l);
+}
+function queueRemove(id) { queueSave(queueRaw().filter((x) => x.id !== id)); }
+
+function importLegacyIntoQueue() {
+  const have = new Set(queueRaw().map((x) => x.token).filter(Boolean));
+  const haveId = new Set(queueRaw().map((x) => x.id));
+  for (const it of legacyPending()) {
+    if (have.has(it.token)) continue;
+    const id = (typeof it.lid === 'string' && it.lid.length >= 16) ? it.lid : newLid();
+    if (haveId.has(id)) continue;
+    queueAdd({
+      v: 1, id, pt: Math.max(0, Math.floor(it.pt) || 0),
+      dur: (it.sealed && it.dur) || 0,
+      endedAt: it.at || Date.now(),
+      startedAt: it.at || Date.now(),
+      token: it.token, playerId: it.id || '', sealed: it.sealed || null, at: it.at || Date.now(),
+      fromLegacy: true,
+    });
+  }
+}
+
+/** All unconfirmed wins (new queue + any legacy token items not yet imported). */
+export function pendingList() {
+  importLegacyIntoQueue();
+  return queueRaw();
+}
+export function pendingCount() { return pendingList().length; }
+
+/** Temporary failure (keep for retry) vs. a definite server answer (drop only when confirmed or unrecoverable identity mismatch). */
+function isTransient(r) {
+  return !!(r && (r.offline || !r.status || r.status === 408 || r.status === 429 || r.status >= 500));
+}
+function isConfirmed(r) {
+  return !!(r && r.ok && (r.recorded === true || r.duplicate === true || r.recorded === false));
+}
+
+async function sealItem(item, me) {
+  const body = { s: Math.max(0, Math.floor(item.pt) || 0), d: Math.max(0, Math.round(item.dur) || 0), e: item.endedAt, k: item.id };
+  if (me && me.id) body.p = me.id;
+  if (item.token) return sealScore(item.token, body);
+  return sealScore('late:' + item.id, body);
+}
+
+async function sendItem(item) {
+  let me = rankIdentity();
+  if (!me.id || !me.secret) {
+    const ens = await ensurePlayer();
+    if (!ens.ok) return ens;
+    me = rankIdentity();
+    item.playerId = me.id;
+    queueAdd(item);
+  }
+  if (!item.sealed) {
+    try { item.sealed = await sealItem(item, me); queueAdd(item); } catch (_) { return { ok: false, offline: true, error: 'seal', message: BUSY_MSG }; }
+  }
+  const body = { id: me.id, secret: me.secret, lid: item.id, late: true, ...item.sealed };
+  if (item.token) body.token = item.token;
+  return api('/match/submit', { method: 'POST', body, timeout: 10000 });
+}
+
+function dropConfirmed(item) {
+  queueRemove(item.id);
+  if (item.token) legacyRemove(item.token);
+}
+
+/** Submit a finished COM「強い」 win. Resolves {ok, message, pending, recorded}. Never throws. */
+export async function submitStrongResult(pt, extra = {}) {
+  const m = _match;
+  if (m) m.stop = true;
+  _match = null;
+  const endedAt = Number(extra.endedAt) > 0 ? Math.floor(extra.endedAt) : Date.now();
+  let dur = Number(extra.durationMs);
+  if (!Number.isFinite(dur) || dur <= 0) dur = m ? Math.round(performance.now() - m.t0) : 0;
+  const ptN = Math.max(0, Math.floor(pt) || 0);
   try {
-    const token = m.token || await m.p;
-    if (!token) return { ok: false, message: 'ランキング未登録（サーバーに接続できませんでした）' };
+    let token = (m && m.token) || null;
+    if (m && m.p && !token) {
+      token = await Promise.race([m.p.catch(() => null), sleep(2500).then(() => null)]);
+      token = token || m.token || null;
+    }
+    // If the token arrived mid-match, server age may be < 20s or shorter than play time → use tokenless late path.
+    if (token && m) {
+      const tokenAgeMs = m.tokenT0 != null ? (performance.now() - m.tokenT0) : (m.tokenAt ? (Date.now() - m.tokenAt) : 0);
+      if (tokenAgeMs < 20_000 || dur > tokenAgeMs + 5000) token = null;
+    }
     const me = rankIdentity();
-    // Score is encrypted + signed (key derived from the single-use token); server rejects tampering.
-    const sealed = await sealScore(token, { s: Math.max(0, Math.floor(pt) || 0), d: Math.round(performance.now() - m.t0) });
-    const item = { id: me.id, token, sealed, pt: Math.max(0, Math.floor(pt) || 0), at: Date.now() };
-    if (item.pt > 0) pendingAdd(item); // saved BEFORE sending: a crash / closed tab cannot lose it
-    const r = await api('/match/submit', { method: 'POST', body: { id: me.id, secret: me.secret, token, ...sealed }, timeout: 10000 });
-    if (r.ok) {
-      pendingRemove(token);
-      if (!r.recorded) return { ok: true, message: '' };
-      let msg = `ランキングに記録しました（${r.pt.toLocaleString('ja-JP')}PT）`;
+    const item = {
+      v: 1, id: newLid(), pt: ptN, dur, endedAt,
+      startedAt: m && m.tAbs ? m.tAbs : (endedAt - dur),
+      token: token || '', playerId: me.id || '', sealed: null, at: Date.now(),
+    };
+    if (ptN > 0) {
+      try { item.sealed = await sealItem(item, me); } catch (_) { item.sealed = null; }
+      queueAdd(item);
+      if (item.token && item.sealed) {
+        const leg = legacyPending().filter((x) => x.token !== item.token);
+        leg.push({ id: me.id, token: item.token, sealed: item.sealed, pt: ptN, at: Date.now(), lid: item.id });
+        legacySave(leg);
+      }
+    } else if (m) {
+      return { ok: true, recorded: false, message: '' };
+    }
+    if (ptN <= 0) return { ok: true, recorded: false, message: '' };
+    const r = await sendItem(item);
+    if (isConfirmed(r)) {
+      dropConfirmed(item);
+      if (!r.recorded) return { ok: true, recorded: false, message: '' };
+      let msg = recordedMsg(r.pt);
       const w = await fetchRanking('week', 'top3').catch(() => null);
       if (w && w.ok) msg += '\n' + rankText(w, '今週');
-      return { ok: true, message: msg };
+      return { ok: true, recorded: true, pending: false, message: msg, pt: r.pt };
     }
-    if (item.pt > 0 && isTransient(r)) return { ok: false, pending: true, message: FAIL_MSG };
-    pendingRemove(token);
-    return { ok: false, message: 'ランキング未登録：' + (r.message || '') };
+    return { ok: false, pending: true, message: BUSY_MSG };
   } catch (_) {
-    return pendingList().length ? { ok: false, pending: true, message: FAIL_MSG } : { ok: false, message: 'ランキング未登録（通信エラー）' };
+    return { ok: false, pending: pendingCount() > 0, message: BUSY_MSG };
   }
 }
 
 let _retrying = null;
-/** Resend saved results (called when the ランキング screen opens). Resolves {sent, pt, left, failed}. */
+/** Resend saved results. Resolves {sent, pt, left, failed}. */
 export function retryPending() {
   if (_retrying) return _retrying;
   _retrying = (async () => {
     const out = { sent: 0, pt: 0, left: 0, failed: false };
-    const me = rankIdentity();
-    for (const it of pendingList()) {
-      if (!me.id || it.id !== me.id) { pendingRemove(it.token); continue; } // other account: cannot authenticate
-      const r = await api('/match/submit', { method: 'POST', body: { id: me.id, secret: me.secret, token: it.token, ...it.sealed, late: true }, timeout: 10000 });
-      if (r.ok) { pendingRemove(it.token); if (r.recorded) { out.sent++; out.pt += r.pt || 0; } continue; }
-      if (isTransient(r)) { out.failed = true; break; } // still busy: keep everything, try next time
-      pendingRemove(it.token); // 409 = token already used (an earlier send reached the server) / expired / invalid
+    importLegacyIntoQueue();
+    for (const it of queueRaw()) {
+      if (it.pt <= 0) { dropConfirmed(it); continue; }
+      const r = await sendItem(it);
+      if (isConfirmed(r)) {
+        dropConfirmed(it);
+        if (r.recorded) { out.sent++; out.pt += r.pt || it.pt || 0; }
+        continue;
+      }
+      // auth failure for a stored other-account item: keep it (device may switch back); still retry later
+      if (isTransient(r) || r.status === 401) { out.failed = true; continue; }
+      // 422/409 with a token that is gone and no late path success: if tokenless reseal is possible, drop the token and keep the item
+      if (it.token && (r.status === 409 || r.error === 'token' || r.error === 'expired' || r.error === 'fast' || r.error === 'time')) {
+        it.token = '';
+        it.sealed = null;
+        queueAdd(it);
+        const r2 = await sendItem(it);
+        if (isConfirmed(r2)) {
+          dropConfirmed(it);
+          if (r2.recorded) { out.sent++; out.pt += r2.pt || it.pt || 0; }
+          continue;
+        }
+        if (isTransient(r2)) { out.failed = true; continue; }
+      }
+      // Unrecoverable (bad seal that we cannot rebuild): keep and retry after reseal
+      try { it.sealed = await sealItem(it, rankIdentity()); queueAdd(it); } catch (_) {}
+      out.failed = true;
     }
-    out.left = pendingList().length;
+    out.left = queueRaw().length;
     return out;
   })();
   return _retrying.finally(() => { _retrying = null; });
+}
+
+function showNotice(text, ok) {
+  const ids = ['rank-queue-toast', 'rk-pending-msg'];
+  const end = document.getElementById('end-rank-msg');
+  const overlay = document.getElementById('end-overlay');
+  if (end && overlay && !overlay.classList.contains('hidden')) {
+    end.textContent = text;
+    end.hidden = false;
+    end.classList.toggle('ok', !!ok);
+  }
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.textContent = text;
+    el.hidden = false;
+    el.classList.toggle('ok', !!ok);
+    if (ok && id === 'rank-queue-toast') {
+      clearTimeout(showNotice._t);
+      showNotice._t = setTimeout(() => { if (el.classList.contains('ok')) el.hidden = true; }, 12000);
+    }
+  }
+}
+
+let _watchStarted = false;
+/** Retry the queue on load, online, visibility, and every 60 s while the page is open. */
+export function startRankQueueWatch() {
+  if (_watchStarted) return;
+  _watchStarted = true;
+  const tick = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (!pendingCount()) return;
+    retryPending().then((r) => {
+      if (r && r.sent) showNotice(doneMsg(r.pt), true);
+    }).catch(() => {});
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', tick);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
+    setInterval(tick, 60000);
+    setTimeout(tick, 800);
+  }
 }
 
 /** 「今週 3人中1位」 / 「今週 未参加（3人参加中）」 */

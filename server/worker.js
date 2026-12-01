@@ -2,10 +2,14 @@
 // Only COM「強い」 results are submitted by the client. Periods are JST (UTC+9, no DST).
 const ORIGINS = ['https://nikkukyuu-code.github.io'];
 const LOCAL_RE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
-const MIN_MATCH_SEC = 20;          // server-measured token age before a submit is accepted
-const MAX_TOKEN_AGE_SEC = 20 * 60; // token expires
-const LATE_MAX_AGE_SEC = 48 * 3600; // saved (failed) results may be resent with late:true for 48 h
-const SEAL_SECRET = 'SET_AT_DEPLOY'; // real value only in the deployed Worker (also embedded obfuscated in the client)
+const MIN_MATCH_SEC = 20;          // minimum play duration (server token age, or sealed duration for late/tokenless)
+const MAX_TOKEN_AGE_SEC = 20 * 60; // maximum play duration / live token age
+const LATE_MAX_AGE_SEC = 7 * 24 * 3600; // queued results may be resent for 7 days after the battle ended
+const LATE_SKEW_MS = 5 * 60 * 1000; // allow a small client-clock lead
+const LATE_PREFIX = 'late:';
+const LATE_PER_HOUR_PLAYER = 30;
+const LATE_PER_HOUR_IP = 60;
+const SEAL_SECRET = 'SET_AT_DEPLOY'; // fallback; deployed Worker should use env.SEAL_SECRET (secret binding or inlined at deploy)
 const TOKENS_PER_HOUR_PLAYER = 30;
 const TOKENS_PER_HOUR_IP = 60;
 const REGISTER_PER_HOUR_IP = 10;
@@ -15,27 +19,53 @@ const JST = 9 * 3600 * 1000;
 // All-time board starts at 2027-01-01 00:00:00 Asia/Tokyo (UTC+9, no DST).
 export const ALLTIME_START_MS = Date.UTC(2026, 11, 31, 15, 0, 0);
 
-// Score sealing: AES-GCM + HMAC-SHA256, keys derived from SEAL_SECRET and the single-use match token.
+// Score sealing: AES-GCM + HMAC-SHA256, keys derived from the seal secret and a token (match token or late:id).
 const b64d = (s) => Uint8Array.from(atob(String(s)), (c) => c.charCodeAt(0));
-async function sealKeys(token) {
+function sealSecret(env) {
+  return (env && typeof env.SEAL_SECRET === 'string' && env.SEAL_SECRET) || SEAL_SECRET;
+}
+async function sealKeys(secret, token) {
   const enc = new TextEncoder();
-  const a = await crypto.subtle.digest('SHA-256', enc.encode('enc|' + SEAL_SECRET + '|' + token));
-  const m = await crypto.subtle.digest('SHA-256', enc.encode('mac|' + SEAL_SECRET + '|' + token));
+  const a = await crypto.subtle.digest('SHA-256', enc.encode('enc|' + secret + '|' + token));
+  const m = await crypto.subtle.digest('SHA-256', enc.encode('mac|' + secret + '|' + token));
   return {
     aes: await crypto.subtle.importKey('raw', a, 'AES-GCM', false, ['decrypt']),
     mac: await crypto.subtle.importKey('raw', m, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']),
   };
 }
-async function openSeal(token, b) {
+async function openSeal(secret, token, b) {
   if (typeof b.iv !== 'string' || typeof b.ct !== 'string' || typeof b.mac !== 'string' || b.ct.length > 4000) return null;
   try {
-    const k = await sealKeys(token);
+    const k = await sealKeys(secret, token);
     const ok = await crypto.subtle.verify('HMAC', k.mac, b64d(b.mac), new TextEncoder().encode(b.iv + '.' + b.ct));
     if (!ok) return null;
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(b.iv) }, k.aes, b64d(b.ct));
     const o = JSON.parse(new TextDecoder().decode(pt));
     return o && o.t === token && typeof o.n === 'string' && o.n.length >= 8 ? o : null;
   } catch (_) { return null; }
+}
+const validLid = (s) => typeof s === 'string' && /^[0-9a-f]{16,64}$/i.test(s);
+function endedAtFromSeal(o, now) {
+  const e = Number(o && o.e);
+  if (!Number.isFinite(e) || e <= 0) return null;
+  if (e > now + LATE_SKEW_MS) return null;
+  if (now - e > LATE_MAX_AGE_SEC * 1000) return null;
+  return Math.floor(e);
+}
+function lidOf(b, o) {
+  if (validLid(b && b.lid)) return b.lid;
+  if (o && validLid(o.k)) return o.k;
+  return '';
+}
+async function existingLid(env, lid) {
+  if (!validLid(lid)) return null;
+  return env.DB.prepare('SELECT id, player_id, pt, ended_at FROM late_ids WHERE id = ?').bind(lid).first();
+}
+async function insertScore(env, playerId, pt, when) {
+  const k = periodKeys(when);
+  await env.DB.prepare('INSERT INTO scores (player_id, pt, created_at, day, week, month, year) VALUES (?,?,?,?,?,?,?)')
+    .bind(playerId, pt, when, k.day, k.week, k.month, k.year).run();
+  return k;
 }
 
 function cors(req) {
@@ -228,24 +258,85 @@ export default {
         const b = await body(req);
         const p = await auth(env, b.id, b.secret);
         if (!p) return err(req, 'auth', '認証に失敗しました', 401);
-        if (typeof b.token !== 'string' || b.token.length > 64) return err(req, 'token', 'トークンがありません');
-        const o = await openSeal(b.token, b);
+        const secret = sealSecret(env);
+
+        // Tokenless late path: a sealed win that never received a match token (start failed).
+        // Weaker than the token path (duration and end time are client-sealed, not server-timed),
+        // so we still require HMAC, 20s–20min play, a unique lid, 7-day window, and rate limits.
+        // Period keys use the sealed battle-end time (JST), not the submit time.
+        const hasToken = typeof b.token === 'string' && b.token.length > 0 && b.token.length <= 64;
+        if (!hasToken) {
+          const lid = lidOf(b, null);
+          if (!validLid(lid)) return err(req, 'token', 'トークンがありません');
+          const prev = await existingLid(env, lid);
+          if (prev) {
+            if (prev.player_id !== p.id) return err(req, 'id', 'この記録は既に別のアカウントで登録されています', 409);
+            return json(req, { ok: true, recorded: true, pt: prev.pt, keys: periodKeys(prev.ended_at), duplicate: true });
+          }
+          const o = await openSeal(secret, LATE_PREFIX + lid, b);
+          if (!o) return err(req, 'seal', '記録の署名が不正です（改ざん）', 422);
+          if (o.k !== lid) return err(req, 'seal', '記録の署名が不正です（改ざん）', 422);
+          if (typeof o.p === 'string' && o.p && o.p !== p.id) return err(req, 'seal', '記録の署名が不正です（改ざん）', 422);
+          const pt = Number(o.s);
+          if (!Number.isSafeInteger(pt) || pt < 0) return err(req, 'pt', 'PTが不正です');
+          const dur = Number(o.d);
+          if (!Number.isFinite(dur) || dur < MIN_MATCH_SEC * 1000 || dur > MAX_TOKEN_AGE_SEC * 1000) return err(req, 'time', '試合時間が短すぎるか長すぎます', 422);
+          const ended = endedAtFromSeal(o, now);
+          if (ended == null) return err(req, 'expired', '登録の期限切れです', 422);
+          const hr = now - 3600e3;
+          const [la, lc] = await env.DB.batch([
+            env.DB.prepare('SELECT COUNT(*) c FROM late_ids WHERE player_id = ? AND created_at > ?').bind(p.id, hr),
+            env.DB.prepare('SELECT COUNT(*) c FROM late_ids WHERE ip = ? AND created_at > ?').bind(ip, hr),
+          ]);
+          if (la.results[0].c >= LATE_PER_HOUR_PLAYER || lc.results[0].c >= LATE_PER_HOUR_IP) return err(req, 'rate', '対戦回数が多すぎます（1時間あたりの上限）', 429);
+          await closePeriods(env, now);
+          if (pt === 0) {
+            await env.DB.prepare('INSERT OR IGNORE INTO late_ids (id, player_id, pt, ended_at, created_at, ip) VALUES (?,?,?,?,?,?)').bind(lid, p.id, 0, ended, now, ip).run();
+            return json(req, { ok: true, recorded: false });
+          }
+          try {
+            await env.DB.batch([
+              env.DB.prepare('INSERT INTO late_ids (id, player_id, pt, ended_at, created_at, ip) VALUES (?,?,?,?,?,?)').bind(lid, p.id, pt, ended, now, ip),
+              env.DB.prepare('INSERT INTO scores (player_id, pt, created_at, day, week, month, year) VALUES (?,?,?,?,?,?,?)').bind(p.id, pt, ended, periodKeys(ended).day, periodKeys(ended).week, periodKeys(ended).month, periodKeys(ended).year),
+            ]);
+          } catch (e) {
+            if (/UNIQUE/i.test(String(e && e.message))) {
+              const again = await existingLid(env, lid);
+              if (again && again.player_id === p.id) return json(req, { ok: true, recorded: true, pt: again.pt, keys: periodKeys(again.ended_at), duplicate: true });
+            }
+            throw e;
+          }
+          return json(req, { ok: true, recorded: true, pt, keys: periodKeys(ended) });
+        }
+
+        const o = await openSeal(secret, b.token, b);
         if (!o) return err(req, 'seal', '記録の署名が不正です（改ざん）', 422);
         const pt = Number(o.s);
         if (!Number.isSafeInteger(pt) || pt < 0) return err(req, 'pt', 'PTが不正です');
+        const lid = lidOf(b, o);
+        if (lid) {
+          const prev = await existingLid(env, lid);
+          if (prev) {
+            if (prev.player_id !== p.id) return err(req, 'id', 'この記録は既に別のアカウントで登録されています', 409);
+            return json(req, { ok: true, recorded: true, pt: prev.pt, keys: periodKeys(prev.ended_at), duplicate: true });
+          }
+        }
         // Atomically consume the token (single use).
         const used = await env.DB.prepare('UPDATE tokens SET used_at = ?1 WHERE token = ?2 AND player_id = ?3 AND used_at IS NULL RETURNING issued_at').bind(now, b.token, p.id).first();
         if (!used) return err(req, 'token', 'トークンが無効か使用済みです', 409);
         const age = (now - used.issued_at) / 1000;
         if (age < MIN_MATCH_SEC) return err(req, 'fast', '試合時間が短すぎます', 422);
-        // late: client resend of a result saved after a failed submit (match itself still ≤ 20 min, token unused, ≤ 48 h).
+        // late: client resend of a result saved after a failed submit (play ≤ 20 min, token unused, ≤ 7 days).
         const lateOk = b.late === true && age <= LATE_MAX_AGE_SEC && Number.isFinite(Number(o.d)) && Number(o.d) <= MAX_TOKEN_AGE_SEC * 1000;
         if (age > MAX_TOKEN_AGE_SEC && !lateOk) return err(req, 'expired', 'トークンの期限切れです', 422);
         if (Number.isFinite(Number(o.d)) && Number(o.d) / 1000 > age + 5) return err(req, 'time', '試合時間が一致しません', 422);
+        const ended = endedAtFromSeal(o, now) || now;
         await closePeriods(env, now);
         if (pt === 0) return json(req, { ok: true, recorded: false });
-        const k = periodKeys(now);
-        await env.DB.prepare('INSERT INTO scores (player_id, pt, created_at, day, week, month, year) VALUES (?,?,?,?,?,?,?)').bind(p.id, pt, now, k.day, k.week, k.month, k.year).run();
+        const k = periodKeys(ended);
+        const stmts = [env.DB.prepare('INSERT INTO scores (player_id, pt, created_at, day, week, month, year) VALUES (?,?,?,?,?,?,?)').bind(p.id, pt, ended, k.day, k.week, k.month, k.year)];
+        if (lid) stmts.unshift(env.DB.prepare('INSERT OR IGNORE INTO late_ids (id, player_id, pt, ended_at, created_at, ip) VALUES (?,?,?,?,?,?)').bind(lid, p.id, pt, ended, now, ip));
+        await env.DB.batch(stmts);
         return json(req, { ok: true, recorded: true, pt, keys: k });
       }
 
