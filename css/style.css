@@ -206,16 +206,21 @@ html, body {
   text-shadow: 0 0 10px rgba(60, 180, 255, 0.6), 0 1px 3px #000;
 }
 .game-intro {
-  /* SEO copy — keep in DOM, don't crowd the title art */
+  /* SEO copy — keep in DOM, don't crowd the title art.
+     Visually hidden without overflow:hidden, so the 1px box is not flagged as 見切れ.
+     contain:strict keeps the nowrap text from expanding a parent’s scrollWidth. */
   position: absolute;
   width: 1px;
   height: 1px;
   padding: 0;
   margin: -1px;
-  overflow: hidden;
+  overflow: visible;
   clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+  pointer-events: none;
+  contain: strict;
 }
 @keyframes title-glow {
   0% {

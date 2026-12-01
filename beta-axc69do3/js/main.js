@@ -1,17 +1,17 @@
-import { VERSION_LABEL, BUILD_NOTE, BUILD_TIME, formatVersionTime } from './version.js?v=20261201131759';
-import { Net } from './net.js?v=20261201131759';
-import { Game } from './game.js?v=20261201131759';
-import { PERSONA, MOVE_JA, SPECIAL_JA } from './sentai.js?v=20261201131759';
-import { CATALOG, CATALOG_BY_ID, unitIntro, RARITY_JA, unitStats, sentUnitHp } from './catalog.js?v=20261201131759';
-import { resetDeckToDefault } from './meta.js?v=20261201131759';
-import { loadMeta, saveMeta, buyUnit, setDeckSlot, DECK_SIZE, loadNewUnits, clearUnitNew, comRankInfo, COM_LEVEL_MAX, shopPrice, firstBonusPending } from './meta.js?v=20261201131759';
-import { loadBattleCount } from './stats.js?v=20261201131759';
-import { registerEnemyKinds, prepareMatchAssets, isMatchPrepDone } from './render.js?v=20261201131759';
-import { ALL_KIND_IDS } from './catalog.js?v=20261201131759';
-import { rankIdentity, ensurePlayer, setNickname, fetchRanking, rankText, fetchMedals, beginStrongMatch, medalShelf, medalCanvas, fitShelf, periodKeys, shiftKey, periodLabel, PERIOD_JA, BOARD_JA, formatRecordYears, DUP_MSG, DEFAULT_NICK, retryPending, pendingList, FAIL_MSG, BUSY_MSG, SENDING_MSG, doneMsg, startRankQueueWatch } from './ranking.js?v=20261201131759';
-import { setKindTier, POWERUPS, WAVE_KIND_TIERS } from './entities.js?v=20261201131759';
-import { seedStrongBest } from './record.js?v=20261201131759';
-import { MISSIONS, MISSION_SLOTS, missionById, isMissionCleared, MISSION_ASSIST_NOTE, MISSION_WIN_NOTE } from './mission.js?v=20261201131759';
+import { VERSION_LABEL, BUILD_NOTE, BUILD_TIME, formatVersionTime } from './version.js?v=20261201133337';
+import { Net } from './net.js?v=20261201133337';
+import { Game } from './game.js?v=20261201133337';
+import { PERSONA, MOVE_JA, SPECIAL_JA } from './sentai.js?v=20261201133337';
+import { CATALOG, CATALOG_BY_ID, unitIntro, RARITY_JA, unitStats, sentUnitHp } from './catalog.js?v=20261201133337';
+import { resetDeckToDefault } from './meta.js?v=20261201133337';
+import { loadMeta, saveMeta, buyUnit, setDeckSlot, DECK_SIZE, loadNewUnits, clearUnitNew, comRankInfo, COM_LEVEL_MAX, shopPrice, firstBonusPending } from './meta.js?v=20261201133337';
+import { loadBattleCount } from './stats.js?v=20261201133337';
+import { registerEnemyKinds, prepareMatchAssets, isMatchPrepDone } from './render.js?v=20261201133337';
+import { ALL_KIND_IDS } from './catalog.js?v=20261201133337';
+import { rankIdentity, ensurePlayer, setNickname, fetchRanking, rankText, fetchMedals, beginStrongMatch, medalShelf, medalCanvas, fitShelf, periodKeys, shiftKey, periodLabel, PERIOD_JA, BOARD_JA, formatRecordYears, DUP_MSG, DEFAULT_NICK, retryPending, pendingList, FAIL_MSG, BUSY_MSG, SENDING_MSG, doneMsg, startRankQueueWatch } from './ranking.js?v=20261201133337';
+import { setKindTier, POWERUPS, WAVE_KIND_TIERS } from './entities.js?v=20261201133337';
+import { seedStrongBest } from './record.js?v=20261201133337';
+import { MISSIONS, MISSION_SLOTS, missionById, isMissionCleared, MISSION_ASSIST_NOTE, MISSION_WIN_NOTE } from './mission.js?v=20261201133337';
 
 registerEnemyKinds(ALL_KIND_IDS);
 setKindTier({
@@ -186,7 +186,7 @@ function refreshComRank() {
 }
 
 function spriteUrl(id) {
-  return `assets/enemies/${id}/0.png?v=20261201131759`;
+  return `assets/enemies/${id}/0.png?v=20261201133337`;
 }
 
 function unitName(id) {
@@ -733,7 +733,7 @@ function openMissionDetail(id) {
   box.dataset.mission = String(m.id);
   box.innerHTML = `<div class="md-card${done ? ' md-cleared' : ''}">`
     + `<div class="md-top"><span class="md-no">${m.id}</span><span class="md-name"></span><span class="md-state">${done ? 'クリア済み' : '未クリア'}</span></div>`
-    + (m.art && m.art.length ? `<div class="md-art md-art-${m.type}" aria-hidden="true">${m.art.map((k, i) => k === '__heart' ? `<span class="md-a md-a${i} md-heart">❤</span>` : k === '__ship' ? `<img class="md-a md-a${i} md-ship" alt="" src="assets/fx/mission_ship.png?v=20261201131759" draggable="false">` : `<img class="md-a md-a${i}" alt="" src="assets/enemies/${k}/0.png?v=20261201131759" draggable="false">`).join('')}</div>` : '')
+    + (m.art && m.art.length ? `<div class="md-art md-art-${m.type}" aria-hidden="true">${m.art.map((k, i) => k === '__heart' ? `<span class="md-a md-a${i} md-heart">❤</span>` : k === '__ship' ? `<img class="md-a md-a${i} md-ship" alt="" src="assets/fx/mission_ship.png?v=20261201133337" draggable="false">` : `<img class="md-a md-a${i}" alt="" src="assets/enemies/${k}/0.png?v=20261201133337" draggable="false">`).join('')}</div>` : '')
     + `<dl class="md-rows">`
     + `<div class="md-row"><dt>目標</dt><dd class="md-goal"></dd></div>`
     + `<div class="md-row"><dt>敵Lv</dt><dd>${m.comLevel}</dd></div>`

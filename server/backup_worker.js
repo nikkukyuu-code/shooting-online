@@ -1,7 +1,7 @@
 // ranking-backup: daily JSON snapshot of production ranking D1s (stb-ranking, shogi-ranking) into the
 // append-only D1 "ranking-backup" (snapshots table; DELETE/UPDATE blocked by triggers). Read-only on production.
 const SOURCES = {
-  stb: { db: 'STB', tables: ['players', 'scores', 'medals', 'closed'] },
+  stb: { db: 'STB', tables: ['players', 'scores', 'medals', 'closed', 'late_ids'] },
   shogi: { db: 'SHOGI', tables: ['players', 'bests'] },
 };
 const CHUNK = 500;
