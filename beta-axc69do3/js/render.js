@@ -1,12 +1,15 @@
 /** Canvas rendering for 4-pane portrait shmup
  *  TOP opp / MIDDLE own / BOTTOM-ish ctrl (操作) / BOTTOM info — info 20%, remaining 80% split equally
  */
-import { EX_ITEM_STYLE, drawExFx } from './attack_items.js?v=20261202131417';
-import { counterTele, COUNTER_PATTERNS } from './counter.js?v=20261202131417';
+import { EX_ITEM_STYLE, drawExFx } from './attack_items.js?v=20261203010559';
+import { counterTele, COUNTER_PATTERNS } from './counter.js?v=20261203010559';
+import '../nk-pc.js?v=20261203010559';
 
 export const INFO_RATIO = 0.2;
-export const OPP_RATIO = 0.8 / 3;
-export const OWN_RATIO = 0.8 / 3;
+// PC（マウス＋キーボード・タッチなし）: 下の操作パッドの代わりに小さなキーボード操作ガイド → 相手・自分の画面を大きく
+export const IS_PC = !!(typeof window !== 'undefined' && window.NKPC && window.NKPC.pc);
+export const OPP_RATIO = IS_PC ? 0.34 : 0.8 / 3;
+export const OWN_RATIO = IS_PC ? 0.34 : 0.8 / 3;
 // i18n: translate BEFORE measuring/wrapping so fit/wrap use the real (localized) width.
 function _nk() { return (typeof window !== 'undefined' && window.NKI18N) || null; }
 function LX() { const n = _nk(); return !!(n && n.lang && n.lang !== 'ja' && n.t); }
@@ -97,7 +100,7 @@ Object.assign(ITEM_STYLE, EX_ITEM_STYLE); // v1.5.67 extra attack items
 export const MAX_ITEM_SLOTS = 3;
 
 
-export const CTRL_RATIO = 0.8 / 3;
+export const CTRL_RATIO = IS_PC ? 0.8 - 0.34 * 2 : 0.8 / 3;
 
 export function layout(canvas) {
   const W = canvas.width;
@@ -441,7 +444,7 @@ let enemySpritesLoading = false;
 
 function enemyAssetUrl(kind, frame) {
   // Relative to page (GitHub Pages root of this repo); ?v= busts CDN/browser cache
-  return `assets/enemies/${kind}/${frame}.png?v=20261202131417`;
+  return `assets/enemies/${kind}/${frame}.png?v=20261203010559`;
 }
 
 function loadKindSprite(kind) {
@@ -527,8 +530,8 @@ const BUBBLE_BOOM = { img: null, n: 17, fw: 240, fh: 216, cx: 16, cy: 18, vw: 40
 /** Hit ring = the video's own 1-px ring (180.47 s, 21×21 video px, centre 10.5, ×6 nearest). */
 const BUBBLE_RING = { img: null, n: 21, c: 10.5 };
 if (typeof Image !== 'undefined') {
-  const im = new Image(); im.decoding = 'async'; im.src = 'assets/fx/bubble_boom.png?v=20261202131417'; BUBBLE_BOOM.img = im;
-  const ri = new Image(); ri.decoding = 'async'; ri.src = 'assets/fx/bubble_ring.png?v=20261202131417'; BUBBLE_RING.img = ri;
+  const im = new Image(); im.decoding = 'async'; im.src = 'assets/fx/bubble_boom.png?v=20261203010559'; BUBBLE_BOOM.img = im;
+  const ri = new Image(); ri.decoding = 'async'; ri.src = 'assets/fx/bubble_ring.png?v=20261203010559'; BUBBLE_RING.img = ri;
 }
 /** Scripted-wave units that borrow a catalog sprite (e.spr) — spider / looper / saucer / ring pods. */
 const SCRIPT_SPRITES = ['gunship_alpha', 'light_destroyer', 'swarm', 'fighter_mk2'];
@@ -3980,7 +3983,119 @@ function drawInfoPanel(ctx, area, localState) {
   ctx.restore();
 }
 
+/* ---- PC: keyboard guide instead of the touch pad (no buttons; key → action only) ---- */
+const KG_FONT = '"Hiragino Sans","Noto Sans JP",sans-serif';
+function pcT(k) { const n = typeof window !== 'undefined' && window.NKPC; return n ? T(n.ja(k)) : k; }
+function kgCap(ctx, x, y, h, text) {
+  const fs = Math.max(8, h * 0.62);
+  ctx.font = `800 ${fs}px ${KG_FONT}`;
+  const w = Math.max(h * 1.15, ctx.measureText(text).width + h * 0.5);
+  ctx.fillStyle = 'rgba(255,255,255,0.13)';
+  ctx.strokeStyle = 'rgba(230,236,255,0.7)';
+  ctx.lineWidth = 1.2;
+  roundRect(ctx, x, y, w, h, Math.max(3, h * 0.22));
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(230,236,255,0.55)';
+  ctx.fillRect(x + 2, y + h - 2, w - 4, 1.5);
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  FT(ctx, text, x + w / 2, y + h * 0.52);
+  return w;
+}
+/** One guide row: key caps then a label fitted to the remaining width (never cut). */
+function kgRow(ctx, x, y, w, h, caps, label, col) {
+  const capH = Math.max(11, Math.min(h * 0.86, 26));
+  const cy = y + (h - capH) / 2;
+  let cx = x;
+  const rtl = !!(typeof document !== 'undefined' && document.documentElement.getAttribute('dir') === 'rtl');
+  for (let i = 0; i < caps.length; i++) {
+    if (caps[i] === '/') {
+      ctx.font = `700 ${capH * 0.6}px ${KG_FONT}`; ctx.fillStyle = 'rgba(220,226,255,0.7)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      FT(ctx, '/', cx + capH * 0.25, y + h / 2); cx += capH * 0.5; continue;
+    }
+    cx += kgCap(ctx, cx, cy, capH, caps[i]) + capH * 0.18;
+  }
+  cx += capH * 0.2;
+  const lw = x + w - cx;
+  if (lw < 12 || !label) return;
+  const fs0 = Math.max(9, Math.min(h * 0.62, 17));
+  const r = fitBox(ctx, label, lw, h, fs0, Math.max(7, fs0 * 0.5), 700, KG_FONT, 2, 1.05);
+  ctx.fillStyle = col || '#f2f4ff';
+  ctx.textAlign = rtl ? 'right' : 'left';
+  ctx.textBaseline = 'middle';
+  const tx = rtl ? x + w : cx;
+  for (let i = 0; i < r.lines.length; i++) FT(ctx, r.lines[i], tx, y + h / 2 + (i - (r.lines.length - 1) / 2) * r.lh);
+}
+function drawKeyGuide(ctx, area, localState) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(area.x, area.y, area.w, area.h);
+  ctx.clip();
+  ctx.translate(area.x, area.y);
+  ctrlNebula(ctx, area.w, area.h, (localState.scroll || 0) * 0.4, 5);
+  ctx.fillStyle = 'rgba(10, 8, 28, 0.55)';
+  ctx.fillRect(0, 0, area.w, area.h);
+  ctx.fillStyle = 'rgba(180, 190, 255, 0.28)';
+  ctx.fillRect(0, 0, area.w, 2);
+  const W = area.w, H = area.h;
+  const pad = Math.max(4, Math.min(10, H * 0.07));
+  const gap = Math.max(6, W * 0.025);
+  const leftW = Math.floor((W - pad * 2 - gap) * 0.46);
+  const rightX = pad + leftW + gap, rightW = W - pad - rightX;
+  ctx.shadowColor = '#000'; ctx.shadowBlur = 2;
+  // left: title + move + space
+  const lh = (H - pad * 2) / 3;
+  // ミッション中は左上に進行チップ（mission.js）が乗るので、見出し行はチップに譲る
+  const chipOn = typeof document !== 'undefined' && !!document.querySelector('.mission-chip:not(.off)');
+  if (!chipOn) {
+    const fs0 = Math.max(8, Math.min(lh * 0.6, 14));
+    const v = '⌨ ' + pcT('title');
+    const r = fitBox(ctx, v, leftW, lh, fs0, Math.max(6, fs0 * 0.5), 700, KG_FONT, 1, 1.05);
+    ctx.fillStyle = 'rgba(180, 230, 255, 0.92)';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    FT(ctx, r.lines[0], pad, pad + lh / 2);
+  }
+  kgRow(ctx, pad, pad + lh, leftW, lh, ['↑↓←→', '/', 'WASD'], pcT('move'));
+  kgRow(ctx, pad, pad + lh * 2, leftW, lh, [pcT('space')], pcT('item1'));
+  // divider
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(180, 190, 255, 0.22)';
+  ctx.fillRect(rightX - gap / 2, pad, 1, H - pad * 2);
+  ctx.shadowBlur = 2;
+  // right: item keys 1/2/3 with what each one holds (text only — not buttons)
+  const items = (localState.player && localState.player.items) || [];
+  const rh = (H - pad * 2) / (MAX_ITEM_SLOTS + 1);
+  {
+    const fs0 = Math.max(8, Math.min(rh * 0.62, 14));
+    const v = pcT('item');
+    const r = fitBox(ctx, v, rightW, rh, fs0, Math.max(6, fs0 * 0.5), 700, KG_FONT, 1, 1.05);
+    ctx.fillStyle = 'rgba(180, 230, 255, 0.92)';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    FT(ctx, r.lines[0], rightX, pad + rh / 2);
+  }
+  for (let i = 0; i < MAX_ITEM_SLOTS; i++) {
+    const id = items[i];
+    const st = id ? (ITEM_STYLE[id] || { icon: '?', label: '?', effect: '' }) : null;
+    let label;
+    if (st) {
+      const name = T(`${st.icon} ${st.label || ''}`).trim();
+      const eff = st.effect ? T(st.effect) : '';
+      label = name;
+      if (eff) {
+        const full = `${name}：${eff}`.replace('：', LX() ? ': ' : '：');
+        const fs0 = Math.max(9, Math.min(rh * 0.62, 17));
+        const r = fitBox(ctx, full, rightW - rh * 1.6, rh, fs0, 7, 700, KG_FONT, 1, 1.05);
+        if (r.fs >= Math.min(11, fs0)) label = full;
+      }
+    } else label = pcT('empty');
+    kgRow(ctx, rightX, pad + rh * (i + 1), rightW, rh, [String(i + 1)], label, st ? '#fff3c4' : 'rgba(200,210,240,0.6)');
+  }
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
 function drawControlPanel(ctx, area, localState) {
+  if (IS_PC) { drawKeyGuide(ctx, area, localState); return; }
   ctx.save();
   ctx.beginPath();
   ctx.rect(area.x, area.y, area.w, area.h);

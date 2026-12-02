@@ -3236,3 +3236,8 @@ html[dir=rtl] .ms-card { text-align: right; }
 #screen-menu.menu-fit .com-rank-panel { padding-top: 0; padding-bottom: 0; }
 #screen-menu.menu-fit .menu-medals { min-height: 0; padding: 0; margin: 0; }
 
+
+/* PC（マウス＋キーボード・タッチなし）: 対戦画面はできるだけ大きく（縦長のまま高さいっぱい・中央）。
+   下の操作パッドはキャンバス内でキーボード操作ガイドに置き換え（render.js IS_PC）。スマホ・タブレットは変更なし。 */
+html.nk-pc #app:has(#screen-game.active) { max-width: min(100vw, max(480px, 62.5vh)); }
+@supports (height: 100dvh) { html.nk-pc #app:has(#screen-game.active) { max-width: min(100vw, max(480px, 62.5dvh)); } }

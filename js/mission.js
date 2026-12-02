@@ -5,10 +5,10 @@
  * - MissionRun: in-match tutorial guide (DOM HUD over the info pane / control pane — never labels on enemies),
  *   core-kill counting, clear on N core kills regardless of the match result.
  */
-import { loadMeta, saveMeta } from './meta.js?v=20261202131417';
-import { sfx } from './audio.js?v=20261202131417';
-import { hasCore, coreWorld, coreShutState, isLargeEnemy } from './entities.js?v=20261202131417';
-import { OPP_RATIO, OWN_RATIO, CTRL_RATIO } from './render.js?v=20261202131417';
+import { loadMeta, saveMeta } from './meta.js?v=20261203010559';
+import { sfx } from './audio.js?v=20261203010559';
+import { hasCore, coreWorld, coreShutState, isLargeEnemy } from './entities.js?v=20261203010559';
+import { OPP_RATIO, OWN_RATIO, CTRL_RATIO, IS_PC } from './render.js?v=20261203010559';
 
 export const MISSION_KEY = 'shootingOnline_missions';
 export const MISSION_SLOTS = 10;
@@ -277,7 +277,7 @@ export class MissionRun {
     Object.assign(this.hud.style, { left: `${ox + W * 0.03}px`, top: `${oy + infoY + infoH * 0.04}px`, width: `${W * 0.94}px`, height: `${infoH * 0.5}px` });
     this._fitSoon();
     // progress chip: top-left of the control pane (left of the 「アイテム 最大3」 header)
-    const colW = Math.max(100, Math.min(168, W * 0.38));
+    const colW = IS_PC ? W * 0.54 : Math.max(100, Math.min(168, W * 0.38)); // PC: the key guide's left column
     Object.assign(this.chip.style, { left: `${ox + Math.max(6, W * 0.02)}px`, top: `${oy + oppH + ownH + 3}px`, maxWidth: `${W - colW - 24}px` });
   }
 
