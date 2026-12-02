@@ -3150,3 +3150,89 @@ html[dir=rtl] .ms-card { text-align: right; }
 .nk-feat-a:hover, .nk-feat-a:focus-visible { filter:brightness(1.07); outline:none; }
 @media (max-height:700px){ .nk-feat{ gap:4px; margin:4px auto; } .nk-feat-a{ padding:5px 8px; font-size:clamp(0.62rem, 2.8vw, 0.8rem);} }
 
+/* compact one-row pills on game title/menu screens so the footer stays in view */
+.nk-feat-short { display: none; }
+#screen-menu .nk-feat,
+#screen-title .nk-feat,
+#scr-title .nk-feat,
+.start-card .nk-feat,
+#nkFeat.nk-feat {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 4px;
+  width: calc(100% - 10px);
+  max-width: 360px;
+  margin: 2px auto;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+#screen-menu .nk-feat-full,
+#screen-title .nk-feat-full,
+#scr-title .nk-feat-full,
+.start-card .nk-feat-full,
+#nkFeat .nk-feat-full { display: none; }
+#screen-menu .nk-feat-short,
+#screen-title .nk-feat-short,
+#scr-title .nk-feat-short,
+.start-card .nk-feat-short,
+#nkFeat .nk-feat-short { display: inline; }
+#screen-menu .nk-feat-a,
+#screen-title .nk-feat-a,
+#scr-title .nk-feat-a,
+.start-card .nk-feat-a,
+#nkFeat .nk-feat-a {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px 5px;
+  font-size: 0.62rem;
+  line-height: 1.2;
+  border-radius: 999px;
+  border-width: 1.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 0 rgba(0,0,0,.28);
+}
+
+/* keep the whole STB title menu (incl. バージョン) on short Android Chrome viewports */
+@media (max-height: 780px) {
+  #screen-menu .nk-feat { margin: 1px auto; }
+  #screen-menu #app-pagetime { display: none !important; }
+}
+@media (max-height: 640px) {
+  #screen-menu .menu-hero { height: 62px; min-height: 62px; }
+  #screen-menu .menu-footer { gap: 1px; padding-top: 0; }
+  #screen-menu .menu-footer .app-meta { padding: 1px 8px; }
+  #screen-menu .com-rank-panel { padding-top: 1px; padding-bottom: 1px; }
+}
+@media (max-height: 540px) {
+  #screen-menu .menu-hero { height: 54px; min-height: 54px; }
+  #screen-menu .menu-medals { min-height: 0; padding-top: 0; padding-bottom: 0; }
+  #screen-menu .transfer-note.dl-note { font-size: 0.58rem; line-height: 1.15; }
+}
+
+@media (max-height: 580px) {
+  #screen-menu .menu-hero { height: 54px; min-height: 54px; padding-top: max(8px, env(safe-area-inset-top, 0px)); }
+  #screen-menu .menu-footer { padding-bottom: max(3px, env(safe-area-inset-bottom, 0px)); }
+  #screen-menu .menu-footer .app-meta { padding: 0 6px; line-height: 1.15; font-size: 0.6rem; }
+  #screen-menu .menu-medals { min-height: 0; padding-top: 0; padding-bottom: 0; margin: 0; }
+  #screen-menu .com-rank-panel { margin: 0; }
+}
+@media (max-height: 530px) {
+  #screen-menu .menu-hero { height: 42px; min-height: 42px; padding-top: 2px; padding-bottom: 0; box-sizing: border-box; }
+  #screen-menu .menu-footer { padding-bottom: 0; }
+  #screen-menu .menu-btn, #screen-menu .menu-btn-sub, #screen-menu .menu-btn.transfer-btn { padding-top: 2px; padding-bottom: 2px; }
+  #screen-menu .transfer-note.dl-note { font-size: 0.5rem; line-height: 1.1; margin-top: 0; }
+  #screen-menu .cpu-diff-title { margin: 0; }
+  #screen-menu .menu-footer { padding-bottom: 0; }
+}
+
+#screen-menu.menu-fit .transfer-note.dl-note { font-size: 0.48rem; line-height: 1.08; margin-top: 0; }
+#screen-menu.menu-fit .menu-btn,
+#screen-menu.menu-fit .menu-btn-sub,
+#screen-menu.menu-fit .menu-btn.transfer-btn { padding-top: 2px; padding-bottom: 2px; }
+#screen-menu.menu-fit .cpu-diff-title { margin: 0; font-size: 0.72rem; }
+#screen-menu.menu-fit .com-rank-panel { padding-top: 0; padding-bottom: 0; }
+#screen-menu.menu-fit .menu-medals { min-height: 0; padding: 0; margin: 0; }
+
