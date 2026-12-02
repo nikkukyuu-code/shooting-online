@@ -2025,7 +2025,7 @@ export class Game {
     // Keyboard: constant speed only while a key is held (CSS px/s). No accel, no momentum.
     // Distance = speed × hold time. On release the aim is pinned to the ship so it stops at once
     // (the usual drag lerp would otherwise keep chasing a leftover pointer).
-    const KEY_PX_PER_SEC = 150;
+    const KEY_PX_PER_SEC = 180;
     const PTR_Y_MIN = -0.08, PTR_Y_MAX = 1.08, PTR_X_MIN = 0.06, PTR_X_MAX = 0.88;
     const keyDir = this.keyboardDir && this.keyboardDir();
     if (keyDir && !(P.activePower === 'ram' && P._ramKnockT > 0)) {
