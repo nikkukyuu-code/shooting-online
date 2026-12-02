@@ -13,7 +13,7 @@
  *                                      server confirms the record. Retried on page load, online,
  *                                      visibilitychange, every 60 s, and when the ranking screen opens.
  */
-import { sealScore } from './seal.js?v=20261203010559';
+import { sealScore } from './seal.js?v=20261203012718';
 export const RANK_API = 'https://stb-ranking-test.nikkukyuu.workers.dev';
 const K_ID = 'shootingOnline_rankId';
 const K_SECRET = 'shootingOnline_rankSecret';

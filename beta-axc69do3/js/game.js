@@ -1,4 +1,4 @@
-import { runWaveScript, moveScripted, fireScripted, tickRearGuard, suddenDeathSpawn } from './waves.js?v=20261203010559';
+import { runWaveScript, moveScripted, fireScripted, tickRearGuard, suddenDeathSpawn } from './waves.js?v=20261203012718';
 import {
   POWERUPS, powerupMeta, pickPowerupId, DIRECT_DURATION, DIRECT_SHOT_DMG, DIRECT_SHOT_SPEED, spawnDirectShot, spawnDirectOutShot, createPlayer, setGuardShip, spawnEnemy, spawnBullet, spawnItem, spawnItemWithId, spawnExplosion, spawnHitSpark, spawnMeteor, serializeField, SHOCK_RADIUS, spawnShockFx, spawnBombFx, spawnHealFx,
   PLAYER_MAX_HP, ITEM_DROP_CHANCE, BOT_ITEM_DROP_CHANCE, RAM_DROP_CHANCE_MUL,
@@ -6,16 +6,16 @@ import {
   WAVE_KIND_TIERS, LARGE_ENEMY_TIERS,
   hasCore, isCoreTarget, coreOwnerOf, tickCoreExtras, applyCoreAwareHit, applyCoreAwareArea, applyCoreAwareBeam, coreWorld, magnetStep, ITEM_MAGNET_R,
   markCoreChain, snakeHeadDown, tickChain, CHAIN_FIRST, CHAIN_STEP, spawnChainBoom, spawnKillBoom, pushKillBooms, spawnEclipse, pushEclipse, applyLaserTick, LASER_IV, spawnCoin, tickCoins, trimFx, spawnCoreEscorts, tickEscort, CHAIN_R, isCoreBossKind, bigCoreKind,
-} from './entities.js?v=20261203010559';
-import { resizeCanvas, renderFrame, layout, INFO_RATIO, OPP_RATIO, OWN_RATIO, CTRL_RATIO, itemSlotRects, hitItemSlot, MAX_ITEM_SLOTS, registerEnemyKinds, IS_PC } from './render.js?v=20261203010559';
-import { sfx } from './audio.js?v=20261203010559';
-import { noteCoreHit, tickCounters } from './counter.js?v=20261203010559';
-import { fxRate } from './entities.js?v=20261203010559';
-import { isExAttackItem, useExItem, tickExItems, hasBarrierFx } from './attack_items.js?v=20261203010559';
-import { UNIT_NAME_JA, ALL_KIND_IDS, CATALOG_BY_ID, unitStats, atkDamageMul, defHpMul, pickSendKinds, sentUnitHp } from './catalog.js?v=20261203010559';
-import { hitBattleCounter, hitBattleCountOnly, visitBattleStart } from './stats.js?v=20261203010559';
-import { setPickExclude, WEAPON_ITEM_IDS } from './entities.js?v=20261203010559';
-import { MissionRun, missionResultBox } from './mission.js?v=20261203010559';
+} from './entities.js?v=20261203012718';
+import { resizeCanvas, renderFrame, layout, INFO_RATIO, OPP_RATIO, OWN_RATIO, CTRL_RATIO, itemSlotRects, hitItemSlot, MAX_ITEM_SLOTS, registerEnemyKinds, IS_PC } from './render.js?v=20261203012718';
+import { sfx } from './audio.js?v=20261203012718';
+import { noteCoreHit, tickCounters } from './counter.js?v=20261203012718';
+import { fxRate } from './entities.js?v=20261203012718';
+import { isExAttackItem, useExItem, tickExItems, hasBarrierFx } from './attack_items.js?v=20261203012718';
+import { UNIT_NAME_JA, ALL_KIND_IDS, CATALOG_BY_ID, unitStats, atkDamageMul, defHpMul, pickSendKinds, sentUnitHp } from './catalog.js?v=20261203012718';
+import { hitBattleCounter, hitBattleCountOnly, visitBattleStart } from './stats.js?v=20261203012718';
+import { setPickExclude, WEAPON_ITEM_IDS } from './entities.js?v=20261203012718';
+import { MissionRun, missionResultBox } from './mission.js?v=20261203012718';
 // ===== DEBUG (temporary): 弾の雨 visual check — set to false to remove. While true, ranking submit is disabled. =====
 const DEBUG_RAIN_AT_START = false;
 // ===== DEBUG (temporary): 転送敵キャラ確認パレード — set to false to remove. =====
@@ -25,11 +25,11 @@ const DEBUG_UNIT_PARADE = false;
 const PARADE_SEC = 12; // per unit: ~3s glide in → body glow → signature attack → normal volleys
 /** 自機の攻撃力倍率 (10-18: ×1.3 → 10-18 夜: 2割減 ×1.04). Applies to the ship's own shots (normal / rapid / homing / spread), player and COM alike. */
 const SHIP_ATK_MUL = 1.04;
-import { submitStrongResult, cancelStrongMatch, BUSY_MSG } from './ranking.js?v=20261203010559';
-import { recordStrongBest, strongBestBase } from './record.js?v=20261203010559';
-import { loadMeta, grantComVictoryPt, grantCoinPt, COM_DECK, DECK_SIZE, buildComDeck, COM_DIFFICULTY, COUNTER_LABEL, comAiForLevel, comRankInfo, recordComResult, firstBonusPending, grantFirstBonus } from './meta.js?v=20261203010559';
-import { tickPersona, personaIntangible, personaShieldBlocks, PERSONA, MOVE_JA, SPECIAL_JA } from './sentai.js?v=20261203010559';
-import { usesLoadout, loadoutTelegraph, fireLoadoutVolley, loadoutReload, tickEnemyAttackQueue, updateEnemyBullet } from './attacks.js?v=20261203010559';
+import { submitStrongResult, cancelStrongMatch, BUSY_MSG } from './ranking.js?v=20261203012718';
+import { recordStrongBest, strongBestBase } from './record.js?v=20261203012718';
+import { loadMeta, grantComVictoryPt, grantCoinPt, COM_DECK, DECK_SIZE, buildComDeck, COM_DIFFICULTY, COUNTER_LABEL, comAiForLevel, comRankInfo, recordComResult, firstBonusPending, grantFirstBonus } from './meta.js?v=20261203012718';
+import { tickPersona, personaIntangible, personaShieldBlocks, PERSONA, MOVE_JA, SPECIAL_JA } from './sentai.js?v=20261203012718';
+import { usesLoadout, loadoutTelegraph, fireLoadoutVolley, loadoutReload, tickEnemyAttackQueue, updateEnemyBullet } from './attacks.js?v=20261203012718';
 
 const PT_MILESTONE = 500; // 10-15: 突破演出 every 500 PT earned in the match
 const HINT = '敵を倒してアイテム取得（デカ敵は回復が出やすい・所持最大3つ）';
@@ -896,9 +896,17 @@ export class Game {
   }
 
   bindKeyboard() {
+    // Movement is constant-speed while a key is held (no accel, no momentum).
+    // Use e.code and ignore keydown auto-repeat so a held key cannot jump.
     this._keys = new Set();
+    this._keySteer = false;
+    const MOVE = new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD']);
     this._onKeyDown = (e) => {
-      this._keys.add(e.key);
+      if (MOVE.has(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) this._keys.add(e.code);
+      }
+      this._keys.add(e.key); // still track Space/Enter/Escape (and letter keys for older paths)
       if ((e.key === 'Enter' || e.key === ' ') && this.state && this.state.tutorial) { this.advanceTutorial(); return; }
       if ((e.key === 'Escape') && this.state && this.state.tutorial) { this.skipTutorial(); return; }
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','W','s','S','a','A','d','D',' ','Enter'].includes(e.key)) e.preventDefault();
@@ -907,15 +915,36 @@ export class Game {
       const dk = /^(?:Digit|Numpad)([1-3])$/.exec(e.code || '');
       if (dk && !e.repeat && !(this.state && this.state.tutorial)) { e.preventDefault(); this.tryUsePower(+dk[1] - 1); }
     };
-    this._onKeyUp = (e) => { this._keys.delete(e.key); };
+    this._onKeyUp = (e) => {
+      this._keys.delete(e.code);
+      this._keys.delete(e.key);
+    };
+    this._onKeyBlur = () => { this._keys.clear(); };
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
+    window.addEventListener('blur', this._onKeyBlur);
   }
 
   unbindKeyboard() {
     if (!this._onKeyDown) return;
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
+    if (this._onKeyBlur) window.removeEventListener('blur', this._onKeyBlur);
+  }
+
+  /** Held move direction from keyboard (−1 / 0 / 1). Auto-repeat is ignored at keydown. */
+  keyboardDir() {
+    const k = this._keys;
+    if (!k || !k.size) return null;
+    const up = k.has('ArrowUp') || k.has('KeyW') || k.has('w') || k.has('W');
+    const down = k.has('ArrowDown') || k.has('KeyS') || k.has('s') || k.has('S');
+    const left = k.has('ArrowLeft') || k.has('KeyA') || k.has('a') || k.has('A');
+    const right = k.has('ArrowRight') || k.has('KeyD') || k.has('d') || k.has('D');
+    const x = (right ? 1 : 0) - (left ? 1 : 0);
+    const y = (down ? 1 : 0) - (up ? 1 : 0);
+    if (!x && !y) return null;
+    const m = Math.hypot(x, y);
+    return { x: x / m, y: y / m };
   }
 
   unbindInput() {
@@ -1993,13 +2022,25 @@ export class Game {
     S.time += dt;
     S.scroll += 60 * dt;
 
-    // Keyboard nudge (Y = up/down, X = back/forward along flight axis)
-    if (this._keys) {
-      // Match touch clamps: slight Y overhang past 0/1, X unchanged
-      if (this._keys.has('ArrowUp') || this._keys.has('w') || this._keys.has('W')) this.pointerY = Math.max(-0.08, this.pointerY - 1.2 * dt);
-      if (this._keys.has('ArrowDown') || this._keys.has('s') || this._keys.has('S')) this.pointerY = Math.min(1.08, this.pointerY + 1.2 * dt);
-      if (this._keys.has('ArrowLeft') || this._keys.has('a') || this._keys.has('A')) this.pointerX = Math.max(0.06, this.pointerX - 1.2 * dt);
-      if (this._keys.has('ArrowRight') || this._keys.has('d') || this._keys.has('D')) this.pointerX = Math.min(0.88, this.pointerX + 1.2 * dt);
+    // Keyboard: constant speed only while a key is held (CSS px/s). No accel, no momentum.
+    // Distance = speed × hold time. On release the aim is pinned to the ship so it stops at once
+    // (the usual drag lerp would otherwise keep chasing a leftover pointer).
+    const KEY_PX_PER_SEC = 150;
+    const PTR_Y_MIN = -0.08, PTR_Y_MAX = 1.08, PTR_X_MIN = 0.06, PTR_X_MAX = 0.88;
+    const keyDir = this.keyboardDir && this.keyboardDir();
+    if (keyDir && !(P.activePower === 'ram' && P._ramKnockT > 0)) {
+      const cssH = Math.max(1, this.canvas.clientHeight * (this.L.own.h / this.L.H));
+      const cssW = Math.max(1, this.canvas.clientWidth * (this.L.own.w / this.L.W));
+      this.pointerY = Math.max(PTR_Y_MIN, Math.min(PTR_Y_MAX, this.pointerY + keyDir.y * (KEY_PX_PER_SEC * dt) / cssH));
+      this.pointerX = Math.max(PTR_X_MIN, Math.min(PTR_X_MAX, this.pointerX + keyDir.x * (KEY_PX_PER_SEC * dt) / cssW));
+      // Ship rides the pointer 1:1 while a key is down, so travel matches hold time exactly.
+      P.y = this.pointerY;
+      P.x = Math.max(20, Math.min(fw * PTR_X_MAX, this.pointerX * fw));
+      this._keySteer = true;
+    } else if (this._keySteer) {
+      this.pointerY = P.y;
+      this.pointerX = fw > 0 ? Math.max(PTR_X_MIN, Math.min(PTR_X_MAX, P.x / fw)) : this.pointerX;
+      this._keySteer = false;
     }
     // Keep control-pad ship marker synced with actual ship when not grabbing
     if (!this.draggingShip) {
@@ -2011,7 +2052,8 @@ export class Game {
     }
     // Move player toward pointer (free 2D within own field).
     // 体当たり変身: same drag (X+Y); during hard-bounce knockback, skip follow so the bounce reads.
-    if (!(P.activePower === 'ram' && P._ramKnockT > 0)) {
+    // Keyboard already moved the ship this frame — skip the lerp so it cannot drift after release.
+    if (!(P.activePower === 'ram' && P._ramKnockT > 0) && !this._keySteer) {
       const ramFollow = (P.activePower === 'ram' && P.activeTimer > 0) ? Math.min(1, 14 * dt) : Math.min(1, 12 * dt);
       P.y += (this.pointerY - P.y) * ramFollow;
       {
