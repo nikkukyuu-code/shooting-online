@@ -1013,6 +1013,16 @@ window.addEventListener('shooting-meta-updated', (ev) => {
   refreshPtDisplay(ev.detail || loadMeta());
 });
 
+/* サンタのポイント（nk-santa-pt.js）：サーバーが決めたPTを持ちPTに足す（メニュー表示中だけ出る）。 */
+window.__nkAddPt = (n) => {
+  const gain = Math.max(0, Math.min(30000, Math.floor(Number(n) || 0)));
+  if (!gain) return null;
+  const cur = loadMeta();
+  const next = saveMeta({ ...cur, pt: cur.pt + gain });
+  refreshPtDisplay(next);
+  return next.pt;
+};
+
 document.addEventListener('touchmove', (e) => {
   if (screens.game.classList.contains('active')) e.preventDefault();
 }, { passive: false });
