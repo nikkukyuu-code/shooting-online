@@ -1,4 +1,4 @@
-import { VERSION_LABEL, BUILD_NOTE, BUILD_TIME, formatVersionTime } from './version.js?v=20261205163708';
+import { VERSION_LABEL, BUILD_NOTE, BUILD_TIME, formatVersionTime } from './version.js?v=20261205210657';
 import { Net } from './net.js?v=20261203012718';
 import { Game } from './game.js?v=20261203023037';
 import { PERSONA, MOVE_JA, SPECIAL_JA } from './sentai.js?v=20261203012718';
