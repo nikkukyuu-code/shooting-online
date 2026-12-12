@@ -4666,3 +4666,11 @@ export function renderFrame(ctx, L, localState, remoteSnap, waiting) {
 
 
 export const _coinTest = { drawCoin, drawCoinBurst };
+
+/** リプレイ用: 描画側だけが持つ演出メモ（ライフの減り表示・透明バブル・コイン表示のロールアップ）を空にする。
+ *  再生の開始・巻き戻し・終了時に呼ぶ（時刻が戻っても巨大なダメージ数字などが出ないように）。ゲームの状態には触れない。 */
+export function resetDrawState() {
+  for (const k of Object.keys(_lifeFx)) delete _lifeFx[k];
+  _bubbleSeen.clear();
+  _coinShown = 0;
+}

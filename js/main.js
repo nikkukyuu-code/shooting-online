@@ -1,17 +1,18 @@
-import { VERSION_LABEL, BUILD_NOTE, BUILD_TIME, formatVersionTime } from './version.js?v=20261205210657';
+import { VERSION_LABEL, BUILD_NOTE, BUILD_TIME, formatVersionTime } from './version.js?v=20261212225927';
 import { Net } from './net.js?v=20261203012718';
-import { Game } from './game.js?v=20261203023037';
+import { Game } from './game.js?v=20261212225927';
 import { PERSONA, MOVE_JA, SPECIAL_JA } from './sentai.js?v=20261203012718';
 import { CATALOG, CATALOG_BY_ID, unitIntro, RARITY_JA, unitStats, sentUnitHp } from './catalog.js?v=20261203012718';
 import { resetDeckToDefault } from './meta.js?v=20261203012718';
 import { loadMeta, saveMeta, buyUnit, setDeckSlot, DECK_SIZE, loadNewUnits, clearUnitNew, comRankInfo, COM_LEVEL_MAX, shopPrice, firstBonusPending } from './meta.js?v=20261203012718';
 import { loadBattleCount } from './stats.js?v=20261203012718';
-import { registerEnemyKinds, prepareMatchAssets, isMatchPrepDone } from './render.js?v=20261203012718';
+import { registerEnemyKinds, prepareMatchAssets, isMatchPrepDone } from './render.js?v=20261212225927';
 import { ALL_KIND_IDS } from './catalog.js?v=20261203012718';
 import { rankIdentity, ensurePlayer, setNickname, fetchRanking, rankText, fetchMedals, beginStrongMatch, medalShelf, medalCanvas, fitShelf, periodKeys, shiftKey, periodLabel, PERIOD_JA, BOARD_JA, formatRecordYears, DUP_MSG, DEFAULT_NICK, retryPending, pendingList, FAIL_MSG, BUSY_MSG, SENDING_MSG, doneMsg, startRankQueueWatch } from './ranking.js?v=20261203012718';
 import { setKindTier, POWERUPS, WAVE_KIND_TIERS } from './entities.js?v=20261203012718';
 import { seedStrongBest } from './record.js?v=20261203012718';
-import { MISSIONS, MISSION_SLOTS, missionById, isMissionCleared, MISSION_ASSIST_NOTE, MISSION_WIN_NOTE } from './mission.js?v=20261203012718';
+import { initReplay } from './replay.js?v=20261212225927';
+import { MISSIONS, MISSION_SLOTS, missionById, isMissionCleared, MISSION_ASSIST_NOTE, MISSION_WIN_NOTE } from './mission.js?v=20261212225927';
 
 registerEnemyKinds(ALL_KIND_IDS);
 setKindTier({
@@ -117,6 +118,7 @@ function setBusy(v) {
   if (els.btnDeck) els.btnDeck.disabled = v;
   if (els.btnShop) els.btnShop.disabled = v;
   if (els.btnZukan) els.btnZukan.disabled = v;
+  { const rb = document.getElementById('btn-replay'); if (rb) rb.disabled = v; }
   els.btnStart.disabled = v || isHostingWaiting();
 }
 
@@ -939,6 +941,25 @@ window.__stbGoMenu = () => goMenu();
 els.btnAgain.addEventListener('click', () => {
   goMenu();
 });
+
+/* ---- リプレイ（端末内保存：履歴3件・ベストプレイ7件） ---- */
+const RP = initReplay({
+  show: (name) => show(name),
+  goMenu: () => goMenu(),
+  backToMenu: () => { refreshPtDisplay(); refreshDeckNewDot(); show('menu'); },
+  leaveGame: () => {
+    cleanupGame();
+    document.getElementById('peer-gone')?.remove();
+    setBusy(false);
+    els.fieldFind.value = '';
+    els.fieldCode.value = '';
+    restoreStartButton();
+    refreshPtDisplay();
+  },
+});
+screens.replay = RP.playEl;
+screens.replayMenu = RP.menuEl;
+document.getElementById('btn-replay')?.addEventListener('click', () => { if (busy) return; RP.openMenu(); });
 
 els.btnDeck?.addEventListener('click', () => {
   if (busy) return;

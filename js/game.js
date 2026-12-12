@@ -7,7 +7,7 @@ import {
   hasCore, isCoreTarget, coreOwnerOf, tickCoreExtras, applyCoreAwareHit, applyCoreAwareArea, applyCoreAwareBeam, coreWorld, magnetStep, ITEM_MAGNET_R,
   markCoreChain, snakeHeadDown, tickChain, CHAIN_FIRST, CHAIN_STEP, spawnChainBoom, spawnKillBoom, pushKillBooms, spawnEclipse, pushEclipse, applyLaserTick, LASER_IV, spawnCoin, tickCoins, trimFx, spawnCoreEscorts, tickEscort, CHAIN_R, isCoreBossKind, bigCoreKind,
 } from './entities.js?v=20261203012718';
-import { resizeCanvas, renderFrame, layout, INFO_RATIO, OPP_RATIO, OWN_RATIO, CTRL_RATIO, itemSlotRects, hitItemSlot, MAX_ITEM_SLOTS, registerEnemyKinds, IS_PC } from './render.js?v=20261203012718';
+import { resizeCanvas, renderFrame, layout, INFO_RATIO, OPP_RATIO, OWN_RATIO, CTRL_RATIO, itemSlotRects, hitItemSlot, MAX_ITEM_SLOTS, registerEnemyKinds, IS_PC } from './render.js?v=20261212225927';
 import { sfx } from './audio.js?v=20261203012718';
 import { noteCoreHit, tickCounters } from './counter.js?v=20261203012718';
 import { fxRate } from './entities.js?v=20261203012718';
@@ -15,7 +15,7 @@ import { isExAttackItem, useExItem, tickExItems, hasBarrierFx } from './attack_i
 import { UNIT_NAME_JA, ALL_KIND_IDS, CATALOG_BY_ID, unitStats, atkDamageMul, defHpMul, pickSendKinds, sentUnitHp } from './catalog.js?v=20261203012718';
 import { hitBattleCounter, hitBattleCountOnly, visitBattleStart } from './stats.js?v=20261203012718';
 import { setPickExclude, WEAPON_ITEM_IDS } from './entities.js?v=20261203012718';
-import { MissionRun, missionResultBox } from './mission.js?v=20261203012718';
+import { MissionRun, missionResultBox } from './mission.js?v=20261212225927';
 // ===== DEBUG (temporary): 弾の雨 visual check — set to false to remove. While true, ranking submit is disabled. =====
 const DEBUG_RAIN_AT_START = false;
 // ===== DEBUG (temporary): 転送敵キャラ確認パレード — set to false to remove. =====
@@ -27,6 +27,7 @@ const PARADE_SEC = 12; // per unit: ~3s glide in → body glow → signature att
 const SHIP_ATK_MUL = 1.04;
 import { submitStrongResult, cancelStrongMatch, BUSY_MSG } from './ranking.js?v=20261203012718';
 import { recordStrongBest, strongBestBase } from './record.js?v=20261203012718';
+import { ReplayRecorder, attachEndPrompt } from './replay.js?v=20261212225927';
 import { loadMeta, grantComVictoryPt, grantCoinPt, COM_DECK, DECK_SIZE, buildComDeck, COM_DIFFICULTY, COUNTER_LABEL, comAiForLevel, comRankInfo, recordComResult, firstBonusPending, grantFirstBonus } from './meta.js?v=20261203012718';
 import { tickPersona, personaIntangible, personaShieldBlocks, PERSONA, MOVE_JA, SPECIAL_JA } from './sentai.js?v=20261203012718';
 import { usesLoadout, loadoutTelegraph, fireLoadoutVolley, loadoutReload, tickEnemyAttackQueue, updateEnemyBullet } from './attacks.js?v=20261203012718';
@@ -439,7 +440,7 @@ export class Game {
     // Clear victory celebration DOM if present
     if (this.ui.endOverlay) {
       this.ui.endOverlay.classList.remove('victory', 'defeat', 'pt-show');
-      const extras = this.ui.endOverlay.querySelectorAll('.vic-fx, .pt-reward, .vic-banner, .end-reason');
+      const extras = this.ui.endOverlay.querySelectorAll('.vic-fx, .pt-reward, .vic-banner, .end-reason, .rp-end');
       extras.forEach((el) => el.remove());
     }
     this.setStatus(WAIT);
@@ -551,6 +552,10 @@ export class Game {
     this.L = resizeCanvas(this.canvas);
     window.addEventListener('resize', this._onResize);
     this.bindInput();
+    // リプレイ: 描画と同じ状態を端末内に記録（再生は描画だけ・通信や保存は一切しない）
+    if (this._rec) { try { this._rec.abort(); } catch (_) {} }
+    this._rec = null;
+    try { this._rec = ReplayRecorder.create(this); } catch (_) { this._rec = null; }
 
     if (bot) {
       this.waiting = false;
@@ -713,6 +718,7 @@ export class Game {
     try { if (window.__nkVisitBattleEnd) window.__nkVisitBattleEnd('quit'); } catch (_) { /* ignore */ }
     if (this._mrun && !this.ended && this._mission) { try { if (window.__nkVisitUi) window.__nkVisitUi('mission_end', this._mission.id, 0, this._mrun.cleared ? 1 : 0, 'quit'); } catch (_) { /* ignore */ } }
     if (this._mrun) { try { this._mrun.destroy(); } catch (_) {} this._mrun = null; }
+    if (this._rec) { if (this.ended && !this._peerGone) { try { this.saveReplay(!!(this._ko && this._ko.won)); } catch (_) {} } else { try { this._rec.abort(); } catch (_) {} } this._rec = null; }
     this._destroyed = true; // 10-15 fix: late close / heartbeat events from this match must never show the overlay
     this.stopLoop();
     this._ko = null;
@@ -1993,6 +1999,7 @@ export class Game {
       } else this.state.nextItemLabel = '';
       renderFrame(this.ctx, this.L, this.state, this.remoteSnap, this.waiting);
       this.renderMatchTimer();
+      if (this._rec) { try { this._rec.frame(); } catch (e) { console.warn('replay record stopped', e); try { this._rec.abort(); } catch (_) {} this._rec = null; } }
     } catch (err) {
       console.error('frame error', err);
       this.setStatus('一時エラー（継続中）');
@@ -3742,7 +3749,29 @@ export class Game {
     if (K) {
       this.setStatus(K.won ? 'YOU WIN' : 'YOU LOSE');
       this.showEndCelebration(K.won);
+      const p = this.saveReplay(K.won);
+      if (p) { try { attachEndPrompt(this.ui.endOverlay, p); } catch (_) {} }
     }
+  }
+
+  /** Completed match → newest replay history entry (device only). Returns Promise<id> or null. */
+  saveReplay(won) {
+    const rec = this._rec;
+    this._rec = null;
+    if (!rec) return null;
+    try {
+      const info = this._endInfo || {};
+      const selfHp = Number.isFinite(Number(info.selfHp)) ? Number(info.selfHp) : (this.state && this.state.player ? this.state.player.hp : 0);
+      const mode = this._mission ? 'mission' : this._tutorialMatch ? 'tutorial' : (this.useBot && !this.isOnline()) ? (this.comDifficulty === 'normal' ? 'normal' : 'strong') : 'pvp';
+      const meta = {
+        mode, mission: this._mission ? this._mission.id : null, won: !!won, reason: info.reason || 'ko',
+        hp: Math.max(0, Math.round(selfHp || 0)),
+        pt: mode !== 'pvp' && won && this._ptReward ? Math.round(this._ptReward.gain || 0) : null, // 対人戦は PT を出さない
+        dur: this.state && Number.isFinite(this.state.time) ? Math.round(this.state.time) : null,
+        comLevel: this.comLevel || null,
+      };
+      return rec.finish(meta);
+    } catch (e) { try { rec.abort(); } catch (_) {} return null; }
   }
 
   clearKoFx() {
