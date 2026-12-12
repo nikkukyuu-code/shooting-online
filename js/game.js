@@ -7,7 +7,7 @@ import {
   hasCore, isCoreTarget, coreOwnerOf, tickCoreExtras, applyCoreAwareHit, applyCoreAwareArea, applyCoreAwareBeam, coreWorld, magnetStep, ITEM_MAGNET_R,
   markCoreChain, snakeHeadDown, tickChain, CHAIN_FIRST, CHAIN_STEP, spawnChainBoom, spawnKillBoom, pushKillBooms, spawnEclipse, pushEclipse, applyLaserTick, LASER_IV, spawnCoin, tickCoins, trimFx, spawnCoreEscorts, tickEscort, CHAIN_R, isCoreBossKind, bigCoreKind,
 } from './entities.js?v=20261203012718';
-import { resizeCanvas, renderFrame, layout, INFO_RATIO, OPP_RATIO, OWN_RATIO, CTRL_RATIO, itemSlotRects, hitItemSlot, MAX_ITEM_SLOTS, registerEnemyKinds, IS_PC } from './render.js?v=20261212225927';
+import { resizeCanvas, renderFrame, layout, INFO_RATIO, OPP_RATIO, OWN_RATIO, CTRL_RATIO, itemSlotRects, hitItemSlot, MAX_ITEM_SLOTS, registerEnemyKinds, IS_PC } from './render.js?v=20261213005656';
 import { sfx } from './audio.js?v=20261203012718';
 import { noteCoreHit, tickCounters } from './counter.js?v=20261203012718';
 import { fxRate } from './entities.js?v=20261203012718';
@@ -15,7 +15,7 @@ import { isExAttackItem, useExItem, tickExItems, hasBarrierFx } from './attack_i
 import { UNIT_NAME_JA, ALL_KIND_IDS, CATALOG_BY_ID, unitStats, atkDamageMul, defHpMul, pickSendKinds, sentUnitHp } from './catalog.js?v=20261203012718';
 import { hitBattleCounter, hitBattleCountOnly, visitBattleStart } from './stats.js?v=20261203012718';
 import { setPickExclude, WEAPON_ITEM_IDS } from './entities.js?v=20261203012718';
-import { MissionRun, missionResultBox } from './mission.js?v=20261212225927';
+import { MissionRun, missionResultBox } from './mission.js?v=20261213005656';
 // ===== DEBUG (temporary): 弾の雨 visual check — set to false to remove. While true, ranking submit is disabled. =====
 const DEBUG_RAIN_AT_START = false;
 // ===== DEBUG (temporary): 転送敵キャラ確認パレード — set to false to remove. =====
@@ -27,7 +27,7 @@ const PARADE_SEC = 12; // per unit: ~3s glide in → body glow → signature att
 const SHIP_ATK_MUL = 1.04;
 import { submitStrongResult, cancelStrongMatch, BUSY_MSG } from './ranking.js?v=20261203012718';
 import { recordStrongBest, strongBestBase } from './record.js?v=20261203012718';
-import { ReplayRecorder, attachEndPrompt } from './replay.js?v=20261212225927';
+import { ReplayRecorder, attachEndPrompt } from './replay.js?v=20261213005656';
 import { loadMeta, grantComVictoryPt, grantCoinPt, COM_DECK, DECK_SIZE, buildComDeck, COM_DIFFICULTY, COUNTER_LABEL, comAiForLevel, comRankInfo, recordComResult, firstBonusPending, grantFirstBonus } from './meta.js?v=20261203012718';
 import { tickPersona, personaIntangible, personaShieldBlocks, PERSONA, MOVE_JA, SPECIAL_JA } from './sentai.js?v=20261203012718';
 import { usesLoadout, loadoutTelegraph, fireLoadoutVolley, loadoutReload, tickEnemyAttackQueue, updateEnemyBullet } from './attacks.js?v=20261203012718';
