@@ -11,6 +11,7 @@ import { ALL_KIND_IDS } from './catalog.js?v=20261203012718';
 import { rankIdentity, ensurePlayer, setNickname, fetchRanking, rankText, fetchMedals, beginStrongMatch, medalShelf, medalCanvas, fitShelf, periodKeys, shiftKey, periodLabel, PERIOD_JA, BOARD_JA, formatRecordYears, DUP_MSG, DEFAULT_NICK, retryPending, pendingList, FAIL_MSG, BUSY_MSG, SENDING_MSG, doneMsg, startRankQueueWatch } from './ranking.js?v=20261203012718';
 import { setKindTier, POWERUPS, WAVE_KIND_TIERS } from './entities.js?v=20261203012718';
 import { seedStrongBest } from './record.js?v=20261203012718';
+import { initYearAward } from './year-award.js?v=20261203012718';
 import { initReplay } from './replay.js?v=20261224154304';
 import { MISSIONS, MISSION_SLOTS, missionById, isMissionCleared, MISSION_ASSIST_NOTE, MISSION_WIN_NOTE } from './mission.js?v=20261224154304';
 
@@ -1503,6 +1504,7 @@ window.__stbRankHello = () => { const me = rankIdentity(); return { pid: me.id |
 
 // Title medals: cache only (no network on title).
 refreshMenuMedals();
+try { initYearAward(); } catch (_) {}
 
 /* 各サブ画面の見出し左端「◀ 戻る」: 下の「メニューへ」と同じ動作 */
 document.querySelectorAll('.sub-back[data-back]').forEach((b) => b.addEventListener('click', () => document.getElementById(b.dataset.back)?.click()));
