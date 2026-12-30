@@ -3241,3 +3241,29 @@ html[dir=rtl] .ms-card { text-align: right; }
    下の操作パッドはキャンバス内でキーボード操作ガイドに置き換え（render.js IS_PC）。スマホ・タブレットは変更なし。 */
 html.nk-pc #app:has(#screen-game.active) { max-width: min(100vw, max(480px, 62.5vh)); }
 @supports (height: 100dvh) { html.nk-pc #app:has(#screen-game.active) { max-width: min(100vw, max(480px, 62.5dvh)); } }
+
+/* 年間ランキング入賞お祝い (2026-12-30): rank 3 festive, rank 2 more lavish, rank 1 most spectacular */
+.ya { position: fixed; inset: 0; z-index: 2147481000; display: flex; align-items: center; justify-content: center; padding: max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)); box-sizing: border-box; background: rgba(2, 4, 18, 0.78); animation: ya-fade 0.35s ease-out both; }
+.ya-fx { position: absolute; inset: 0; pointer-events: none; }
+.ya-card { position: relative; box-sizing: border-box; width: min(360px, 100%); max-height: 100%; overflow-y: auto; overflow-x: hidden; text-align: center; padding: 14px 14px 12px; border-radius: 18px; color: #fff; animation: ya-pop 0.55s cubic-bezier(.2,1.4,.4,1) both; }
+.ya-r3 .ya-card { background: radial-gradient(circle at 50% 20%, #6b3a1c 0%, #3a1d0c 60%, #221006 100%); border: 3px solid #d98a4e; box-shadow: 0 0 18px rgba(230,140,70,0.55), inset 0 0 18px rgba(255,190,120,0.18); }
+.ya-r2 .ya-card { background: radial-gradient(circle at 50% 20%, #3d5275 0%, #1f2c45 60%, #101828 100%); border: 3px solid #d6e2f2; box-shadow: 0 0 30px rgba(190,215,255,0.75), 0 0 60px rgba(150,190,255,0.35), inset 0 0 22px rgba(220,235,255,0.2); }
+.ya-r1 .ya-card { background: radial-gradient(circle at 50% 20%, #7a5200 0%, #3d2600 55%, #1c1000 100%); border: 4px solid #ffd23a; box-shadow: 0 0 36px rgba(255,210,60,0.95), 0 0 90px rgba(255,170,30,0.55), inset 0 0 26px rgba(255,230,140,0.28); animation: ya-pop 0.7s cubic-bezier(.2,1.5,.4,1) both, ya-glow 1.6s ease-in-out 0.7s infinite alternate; }
+.ya-head { margin: 0 0 4px; font-weight: 700; font-size: clamp(0.95rem, 4.4vw, 1.2rem); line-height: 1.3; letter-spacing: 0.02em; overflow-wrap: anywhere; }
+.ya-r1 .ya-head, .ya-r1 .ya-congrats { color: #ffe27a; text-shadow: 0 0 10px rgba(255,200,40,0.8); }
+.ya-r2 .ya-head, .ya-r2 .ya-congrats { color: #eef4ff; text-shadow: 0 0 8px rgba(180,210,255,0.7); }
+.ya-r3 .ya-head, .ya-r3 .ya-congrats { color: #ffd2a8; }
+.ya-medal { display: flex; justify-content: center; align-items: center; margin: 2px 0; animation: ya-medal 0.9s ease-out both; }
+.ya-nick { margin: 4px 0 0; font-size: clamp(1rem, 5vw, 1.35rem); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.ya-congrats { margin: 2px 0 6px; font-size: clamp(1.15rem, 6vw, 1.7rem); font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
+.ya-r1 .ya-congrats { font-size: clamp(1.3rem, 6.8vw, 1.95rem); }
+.ya-boards { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ya-boards li { font-size: clamp(0.9rem, 4.2vw, 1.1rem); line-height: 1.35; padding: 3px 8px; border-radius: 8px; background: rgba(255,255,255,0.10); overflow-wrap: anywhere; }
+.ya-close { min-width: 120px; min-height: 44px; padding: 8px 22px; font-size: 1.05rem; font-weight: 700; border-radius: 999px; border: 2px solid rgba(255,255,255,0.7); background: rgba(255,255,255,0.14); color: #fff; cursor: pointer; }
+.ya-close:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@keyframes ya-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ya-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes ya-medal { 0% { transform: scale(0.2) rotate(-25deg); opacity: 0; } 70% { transform: scale(1.12) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@keyframes ya-glow { from { box-shadow: 0 0 30px rgba(255,210,60,0.8), 0 0 70px rgba(255,170,30,0.45); } to { box-shadow: 0 0 50px rgba(255,230,120,1), 0 0 120px rgba(255,180,40,0.7); } }
+@media (max-height: 600px) { .ya-card { padding: 8px 12px 8px; } .ya-medal .medal { transform: scale(0.8); margin: -10px 0; } .ya-boards { margin-bottom: 6px; } }
+@media (prefers-reduced-motion: reduce) { .ya, .ya-card, .ya-medal { animation: none; } }
