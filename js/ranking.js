@@ -417,7 +417,7 @@ function wdName(date) {
   return WD[date.getUTCDay()];
 }
 export function periodLabel(type, key) {
-  if (type === 'alltime') return '2027年〜';
+  if (type === 'alltime') return '全期間';
   if (type === 'year') return `${key}年`;
   if (type === 'month') { const [y, m] = key.split('-'); return `${y}年${Number(m)}月`; }
   const [y, m, d] = key.split('-').map(Number);
@@ -428,7 +428,14 @@ export function periodLabel(type, key) {
 }
 export const PERIOD_JA = { day: '日間', week: '週間', month: '月間', year: '年間', alltime: '歴代' };
 export const BOARD_JA = { top3: 'ベスト3合計', best: '1試合最高' };
-export const ALLTIME_START_MS = Date.UTC(2026, 11, 31, 15, 0, 0); // 2027-01-01 00:00:00 JST (display only; server enforces)
+export const ALLTIME_START_MS = 0; // 歴代 covers every record, including 2026 (display only; server enforces)
+/** 歴代 badge: JST date the record was achieved, e.g. 「2026/12/11」. Empty if no timestamp. */
+export function formatRecordDate(at) {
+  const n = Number(at);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const d = new Date(n + 9 * 3600 * 1000);
+  return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCDate()).padStart(2, '0')}`;
+}
 export function formatRecordYears(years) {
   const ys = (Array.isArray(years) ? years : String(years || '').split(',')).map((s) => String(s).trim()).filter((s) => /^\d{4}$/.test(s));
   ys.sort();

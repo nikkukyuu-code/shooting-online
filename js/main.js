@@ -1,4 +1,4 @@
-import { VERSION_LABEL, BUILD_NOTE, BUILD_TIME, formatVersionTime } from './version.js?v=20261230170541';
+import { VERSION_LABEL, BUILD_NOTE, BUILD_TIME, formatVersionTime } from './version.js?v=20270101072415';
 import { Net } from './net.js?v=20261203012718';
 import { Game } from './game.js?v=20261224154304';
 import { PERSONA, MOVE_JA, SPECIAL_JA } from './sentai.js?v=20261203012718';
@@ -8,10 +8,10 @@ import { loadMeta, saveMeta, buyUnit, setDeckSlot, DECK_SIZE, loadNewUnits, clea
 import { loadBattleCount } from './stats.js?v=20261203012718';
 import { registerEnemyKinds, prepareMatchAssets, isMatchPrepDone } from './render.js?v=20261224154304';
 import { ALL_KIND_IDS } from './catalog.js?v=20261203012718';
-import { rankIdentity, ensurePlayer, setNickname, fetchRanking, rankText, fetchMedals, beginStrongMatch, medalShelf, medalCanvas, fitShelf, periodKeys, shiftKey, periodLabel, PERIOD_JA, BOARD_JA, formatRecordYears, DUP_MSG, DEFAULT_NICK, retryPending, pendingList, FAIL_MSG, BUSY_MSG, SENDING_MSG, doneMsg, startRankQueueWatch } from './ranking.js?v=20261203012718';
+import { rankIdentity, ensurePlayer, setNickname, fetchRanking, rankText, fetchMedals, beginStrongMatch, medalShelf, medalCanvas, fitShelf, periodKeys, shiftKey, periodLabel, PERIOD_JA, BOARD_JA, formatRecordYears, formatRecordDate, DUP_MSG, DEFAULT_NICK, retryPending, pendingList, FAIL_MSG, BUSY_MSG, SENDING_MSG, doneMsg, startRankQueueWatch } from './ranking.js?v=20261203012718';
 import { setKindTier, POWERUPS, WAVE_KIND_TIERS } from './entities.js?v=20261203012718';
 import { seedStrongBest } from './record.js?v=20261203012718';
-import { initYearAward } from './year-award.js?v=20261230170541';
+import { initYearAward } from './year-award.js?v=20270101072415';
 import { initReplay } from './replay.js?v=20261224154304';
 import { MISSIONS, MISSION_SLOTS, missionById, isMissionCleared, MISSION_ASSIST_NOTE, MISSION_WIN_NOTE } from './mission.js?v=20261224154304';
 
@@ -1259,7 +1259,7 @@ async function renderRanking() {
     labelEl.textContent = period + sep + when;
   }
   document.getElementById('rk-sub').textContent = isAlltime
-    ? `${BOARD_JA[rk.board]}・2027年〜`
+    ? `${BOARD_JA[rk.board]}・全期間`
     : (isCur ? `${BOARD_JA[rk.board]}・集計中（期間終了で1〜3位にメダル）` : `${BOARD_JA[rk.board]}・確定（1〜3位はメダル獲得）`);
   document.getElementById('btn-rk-prev').disabled = isAlltime;
   document.getElementById('btn-rk-next').disabled = isAlltime || isCur;
@@ -1287,7 +1287,7 @@ async function renderRanking() {
   }
   // Treat a stale Worker (no alltime period) the same as "not yet open" so week scores never appear as 歴代.
   if (isAlltime && (r.period !== 'alltime' || r.open === false)) {
-    const startMsg = '2027年1月1日から集計開始';
+    const startMsg = 'まだ記録がありません';
     document.getElementById('rk-sub').textContent = startMsg;
     meBox.replaceChildren(Object.assign(document.createElement('span'), { className: 'rk-me-of', textContent: startMsg }));
     list.replaceChildren(Object.assign(document.createElement('li'), { className: 'rk-empty', textContent: startMsg }));
@@ -1311,7 +1311,7 @@ async function renderRanking() {
     const md = document.createElement('span'); md.className = 'rk-medals'; md.dataset.pid = row.id;
     nm.append(nt);
     if (isAlltime) {
-      const ytxt = formatRecordYears(row.years);
+      const ytxt = formatRecordDate(row.at) || formatRecordYears(row.years);
       if (ytxt) nm.append(Object.assign(document.createElement('span'), { className: 'rk-year', textContent: ytxt }));
     }
     nm.append(md);
@@ -1331,7 +1331,7 @@ async function renderRanking() {
     const nm = document.createElement('span'); nm.className = 'rk-name';
     nm.append(Object.assign(document.createElement('span'), { className: 'rk-nm-t', textContent: (me.nickname || DEFAULT_NICK) + '（あなた）' }));
     if (isAlltime) {
-      const ytxt = formatRecordYears(r.me.years);
+      const ytxt = formatRecordDate(r.me.at) || formatRecordYears(r.me.years);
       if (ytxt) nm.append(Object.assign(document.createElement('span'), { className: 'rk-year', textContent: ytxt }));
     }
     const sc = document.createElement('span'); sc.className = 'rk-score'; sc.textContent = r.me.score.toLocaleString('ja-JP') + 'PT';

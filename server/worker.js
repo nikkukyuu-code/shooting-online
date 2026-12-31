@@ -16,8 +16,8 @@ const REGISTER_PER_HOUR_IP = 10;
 const TYPES = ['day', 'week', 'month', 'year'];
 const BOARDS = ['top3', 'best'];
 const JST = 9 * 3600 * 1000;
-// All-time board starts at 2027-01-01 00:00:00 Asia/Tokyo (UTC+9, no DST).
-export const ALLTIME_START_MS = Date.UTC(2026, 11, 31, 15, 0, 0);
+// All-time board covers every recorded score, including 2026 (2027-01-01: user asked for 歴代 to show all past records).
+export const ALLTIME_START_MS = 0;
 
 // Score sealing: AES-GCM + HMAC-SHA256, keys derived from the seal secret and a token (match token or late:id).
 const b64d = (s) => Uint8Array.from(atob(String(s)), (c) => c.charCodeAt(0));
@@ -159,7 +159,8 @@ const BOARD_SQL = {
 };
 // "at" tie-break for best uses first submit time (deterministic enough for casual play).
 
-// All-time boards: only scores at/after the cutoff. Year(s) of the counted record(s) are returned.
+// All-time boards: every score (created_at >= ALLTIME_START_MS = 0). Year(s) and `at` (ms) of the counted record(s) are returned.
+// `at`: best = time of that best match; top3 = latest time among the (up to) 3 counted matches.
 export const ALLTIME_SQL = {
   top3: `WITH r AS (SELECT player_id, pt, created_at, year, ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY pt DESC, id ASC) rn FROM scores WHERE created_at >= ?1)
     SELECT r.player_id, SUM(r.pt) AS score, COUNT(*) AS n, MAX(r.created_at) AS at, p.nickname, GROUP_CONCAT(DISTINCT r.year) AS years
@@ -350,9 +351,9 @@ export default {
           const out = { ok: true, period: 'alltime', board, key: 'alltime', current: true, open, startsAt: start, total: 0, top: [], me: null };
           if (!open) return json(req, out);
           const { results } = await env.DB.prepare(ALLTIME_SQL[board] + ' LIMIT 1000').bind(start).all();
-          const top = results.slice(0, 100).map((r, i) => ({ rank: i + 1, id: r.player_id, nickname: r.nickname, score: r.score, n: r.n, years: parseYears(r.years) }));
+          const top = results.slice(0, 100).map((r, i) => ({ rank: i + 1, id: r.player_id, nickname: r.nickname, score: r.score, n: r.n, years: parseYears(r.years), at: r.at }));
           let mine = null;
-          if (me) { const i = results.findIndex((r) => r.player_id === me); if (i >= 0) mine = { rank: i + 1, score: results[i].score, n: results[i].n, years: parseYears(results[i].years) }; }
+          if (me) { const i = results.findIndex((r) => r.player_id === me); if (i >= 0) mine = { rank: i + 1, score: results[i].score, n: results[i].n, years: parseYears(results[i].years), at: results[i].at }; }
           out.total = results.length; out.top = top; out.me = mine;
           return json(req, out);
         }
